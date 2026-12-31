@@ -29,7 +29,7 @@ hr{border:0;border-top:1px solid var(--borde);margin:16px 0}
 .error{color:var(--peligro);font-weight:600}
 
 /* ---------- Menú lateral y estructura ---------- */
-.app{display:grid;grid-template-columns:272px minmax(0,1fr);min-height:100vh}
+.app{display:grid;grid-template-columns:96px minmax(0,1fr);min-height:100vh}
 .area{min-width:0;display:flex;flex-direction:column}
 .sidebar{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:6px;background:var(--side-fondo);color:var(--side-texto);padding:24px 18px 26px;overflow-y:auto;z-index:60}
 .side-marca{position:relative;display:flex;align-items:center;gap:12px;padding:4px 8px 28px}
@@ -346,3 +346,48 @@ input[type=range]{width:100%;padding:0;accent-color:var(--primario);min-height:0
 .problemas{list-style:none;margin:0 0 14px;padding:12px 14px;border-left:4px solid var(--peligro);border-radius:var(--radio);background:color-mix(in srgb,var(--peligro) 7%,transparent);display:grid;gap:8px;color:var(--texto)}
 .problemas li{display:flex;gap:8px;align-items:flex-start}
 .problemas svg{flex:none;color:var(--peligro);margin-top:2px}
+
+/* ---------- Registrar: búsqueda, vueltas ---------- */
+.buscar{position:relative;margin-bottom:12px}
+.buscar .escaner{margin-bottom:0}
+.sugerencias{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;list-style:none;margin:0;padding:6px;background:var(--superficie);border:1px solid var(--borde);border-radius:var(--radio);box-shadow:0 22px 40px -22px var(--primario-2)}
+.sugerencias button{width:100%;display:flex;align-items:center;gap:10px;justify-content:flex-start;text-align:left;background:transparent!important;color:var(--texto)!important;border:0!important;box-shadow:none!important;min-height:44px;padding:8px 12px;font-weight:600}
+.sugerencias button:hover,.sugerencias button.primera{background:color-mix(in srgb,var(--primario) 10%,transparent)!important}
+.sugerencias kbd{margin-left:auto;font-size:.75em;font-weight:600;padding:2px 8px;border-radius:6px;border:1px solid var(--borde);color:var(--suave)}
+.elegido{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
+.elegido .quitar{background:transparent!important;color:var(--primario)!important;border:0!important;box-shadow:none!important;min-height:0!important;text-decoration:underline;padding:4px}
+.efectivo{margin:4px 0 16px;padding:14px;border:1px solid var(--borde);border-radius:var(--radio);background:var(--fondo);display:grid;gap:12px}
+.efectivo label{margin:0}
+.billetes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.billetes button{background:var(--superficie)!important;color:var(--primario)!important;border:1px solid var(--borde)!important;box-shadow:none!important;min-height:42px;font-weight:700;font-variant-numeric:tabular-nums}
+.billetes button:hover{border-color:var(--primario)!important}
+.vueltas{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:var(--radio);background:color-mix(in srgb,var(--exito) 10%,var(--superficie));border:1px solid color-mix(in srgb,var(--exito) 35%,transparent)}
+.vueltas small{display:block;color:var(--suave);font-weight:600}
+.vueltas b{font-size:1.6em;font-variant-numeric:tabular-nums;color:var(--exito)}
+.vueltas.falta{background:color-mix(in srgb,var(--peligro) 8%,var(--superficie));border-color:color-mix(in srgb,var(--peligro) 35%,transparent)}
+.vueltas.falta b{color:var(--peligro)}
+
+/* ---------- Menú lateral: estilo de referencia (franja oscura, iconos apilados) ---------- */
+.sidebar{width:96px;background:#0a0a0b;color:#8b8f97;padding:18px 8px 16px;gap:0;overflow:hidden}
+.side-marca{flex-direction:column;justify-content:center;gap:8px;padding:4px 0 22px;text-align:center}
+.side-marca .marca-ico{width:38px;height:38px;border-radius:12px}
+.side-marca strong{font-size:.72em;letter-spacing:.01em;text-align:center}
+.side-marca small{display:none}
+.side-nav{gap:4px}
+.side-nav a{flex-direction:column;justify-content:center;gap:7px;padding:14px 4px;border-radius:12px;font-size:.74em;font-weight:500;color:#8b8f97;text-align:center;line-height:1.1}
+.side-nav a:hover{background:rgba(255,255,255,.04);color:#e5e7eb}
+.side-nav a.activo{background:#2a1517;color:#fff;box-shadow:none}
+.side-pie{padding-top:18px;gap:14px;justify-items:center;border-top:1px solid rgba(255,255,255,.08)}
+.side-usuario{text-align:center;display:grid;gap:4px;justify-items:center}
+.side-usuario strong{font-size:.82em;color:#fff;font-weight:700}
+.cambiar-caja{font-size:.68em!important;padding:0!important;color:#8b8f97!important;text-decoration:underline}
+.side-reloj .digitos{display:flex;flex-direction:column;align-items:center;line-height:1}
+.side-reloj .digitos b{font-size:1.75em;color:#fff;font-weight:800;letter-spacing:-.02em}
+.side-reloj .digitos span{display:flex;align-items:flex-start;gap:2px}
+.side-reloj .digitos b.mm{font-size:1.75em;color:#7d818a}
+.side-reloj sup{color:#ff3b5c;font-size:.42em;font-weight:700;margin-top:.3em}
+.side-salir{width:auto!important;border:0!important;background:transparent!important;color:#ff6a3d!important;flex-direction:column;gap:4px;font-size:.74em;min-height:0!important;padding:6px 4px;box-shadow:none!important}
+.side-salir:hover{background:rgba(255,255,255,.04)!important}
+@media (max-width:960px){
+  .sidebar{width:96px}
+}

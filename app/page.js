@@ -4,26 +4,36 @@ import { useApp } from '../components/Shell';
 import { Icono, iconoProducto } from '../components/Iconos';
 import { FechaHora } from '../components/FechaHora';
 import { db, ok } from '../lib/supabase';
-import { textoSobre } from '../lib/tema';
 import { calcular, hora, inicioHoy, leerCodigo, pesos, pitido } from '../lib/utils';
 
+const BILLETES = [2000, 5000, 10000, 20000, 50000, 100000];
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// Un lector de código de barras manda la lectura completa; una persona escribe texto
+const esCodigo = v => /\x1d/.test(v) || /^\](C1|I2)/.test(v) || /^\(\d{2,4}\)/.test(v) || /^\d{14,}$/.test(v);
+
 export default function Registrar() {
-  const { yo, productos, tarifas, ajustes, tema, cargar, caja } = useApp();
+  const { yo, productos, tarifas, ajustes, cargar, caja } = useApp();
   const activos = productos.filter(p => p.activo);
-  const predeterminado = activos.some(p => String(p.id) === ajustes.producto_predeterminado) ? ajustes.producto_predeterminado : '';
-  const vacio = () => ({ producto_id: predeterminado, monto: '', referencia: '', codigo: '', vence: '' });
+  const vacio = () => ({ producto_id: '', monto: '', referencia: '', codigo: '', vence: '', recibido: '' });
   const [f, setF] = useState(vacio);
+  const [busq, setBusq] = useState('');
   const [clave, setClave] = useState('');
   const [aviso, setAviso] = useState({ tipo: '', texto: '' });
   const [ocupado, setOcupado] = useState(false);
   const [hoy, setHoy] = useState([]);
-  const scan = useRef(null);
+  const buscador = useRef(null);
+  const valorRef = useRef(null);
   const limite = +ajustes.filas_tabla || 50;
 
   const producto = activos.find(p => String(p.id) === String(f.producto_id));
   const monto = f.monto === '' ? NaN : Number(f.monto);
-  const extra = producto && !Number.isNaN(monto) ? calcular(tarifas, producto.id, monto) : undefined;
+  const extra = producto && !Number.isNaN(monto) && monto > 0 ? calcular(tarifas, producto.id, monto) : undefined;
   const total = typeof extra === 'number' ? monto + extra : null;
+  const recibido = f.recibido === '' ? NaN : Number(f.recibido);
+  const vuelta = total !== null && !Number.isNaN(recibido) ? recibido - total : null;
+
+  const sugerencias = busq.trim() && !esCodigo(busq.trim())
+    ? activos.filter(p => norm(p.nombre).includes(norm(busq.trim()))).slice(0, 6) : [];
 
   // Solo las operaciones de ESTA caja; se actualiza en tiempo real
   const cargarHoy = useCallback(async () => {
@@ -38,6 +48,8 @@ export default function Registrar() {
     return () => { db.removeChannel(canal); };
   }, [caja.id, cargarHoy]);
 
+  useEffect(() => { buscador.current?.focus(); }, []);
+
   const vigentes = hoy.filter(x => !x.anulada);
   const suma = k => vigentes.reduce((a, x) => a + Number(x[k] || 0), 0);
   const totMonto = suma('monto'), totAdic = suma('adicional'), totCobrado = totMonto + totAdic;
@@ -47,34 +59,49 @@ export default function Registrar() {
     return m;
   }, {}));
 
+  const etiquetaMonto = /retiro|dep[oó]sito|recarga/i.test(producto?.nombre || '') ? 'Monto' : 'Valor del recibo';
+
   function elegirProducto(p) {
     setF(v => ({ ...v, producto_id: p.id }));
-    setAviso({ tipo: 'ok', texto: `${p.nombre} seleccionado. Escanea el recibo o escribe el valor.` });
-    scan.current?.focus();
+    setBusq('');
+    setAviso({ tipo: 'ok', texto: `${p.nombre}: escribe el valor.` });
+    valorRef.current?.focus();
   }
 
-  function escanear(e) {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    const codigo = e.target.value.trim();
-    e.target.value = '';
-    if (!codigo) return;
+  function escanear(codigo) {
     const d = leerCodigo(codigo);
     const p = activos.find(x => x.codigo_barras && x.codigo_barras === d.clave);
-    setF({ producto_id: p ? p.id : '', monto: d.valor ?? '', referencia: d.ref ?? '', codigo, vence: d.fecha ?? '' });
+    setF({ producto_id: p ? p.id : '', monto: d.valor ?? '', referencia: d.ref ?? '', codigo, vence: d.fecha ?? '', recibido: '' });
     setClave(p ? '' : d.clave);
-    let texto = p ? `Detectado: ${p.nombre}` : `Código no reconocido (${d.clave}). Elige el producto.`;
-    if (d.valor != null) texto += ` · valor del recibo ${pesos(d.valor)}`;
+    let texto = p ? `Detectado: ${p.nombre}` : `Código no reconocido (${d.clave}). Elige el servicio.`;
+    if (d.valor != null) texto += ` · valor ${pesos(d.valor)}`;
     if (d.fecha) texto += ` · vence ${d.fecha}`;
     setAviso({ tipo: p ? 'ok' : 'alerta', texto });
+    if (p && d.valor == null) valorRef.current?.focus();
+  }
+
+  function alEnter(e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const v = busq.trim();
+    setBusq('');
+    if (!v) return;
+    if (esCodigo(v)) return escanear(v);
+    if (sugerencias.length) return elegirProducto(sugerencias[0]);
+    setAviso({ tipo: 'alerta', texto: `No encontré «${v}». Prueba con otra palabra.` });
+  }
+
+  function limpiar() {
+    setF(vacio()); setBusq(''); setClave(''); setAviso({ tipo: '', texto: '' });
+    buscador.current?.focus();
   }
 
   async function guardar(e) {
     e?.preventDefault();
-    if (!producto) return setAviso({ tipo: 'error', texto: 'Elige el producto.' });
-    if (!(monto > 0)) return setAviso({ tipo: 'error', texto: 'Escribe el valor del recibo (mayor que cero).' });
-    if (extra === null) return setAviso({ tipo: 'error', texto: 'No hay tarifa configurada para ese monto.' });
-    if (ajustes.confirmar === 'si' && !confirm(`¿Registrar ${producto.nombre}?\n\nRecibo: ${pesos(monto)}\nAdicional: ${pesos(extra)}\nTotal: ${pesos(total)}`)) return;
+    if (!producto) return setAviso({ tipo: 'error', texto: 'Elige el servicio.' });
+    if (!(monto > 0)) return setAviso({ tipo: 'error', texto: 'Escribe el valor (mayor que cero).' });
+    if (extra === null) return setAviso({ tipo: 'error', texto: 'No hay tarifa configurada para ese valor.' });
+    if (ajustes.confirmar === 'si' && !confirm(`¿Registrar ${producto.nombre}?\n\nValor: ${pesos(monto)}\nAdicional: ${pesos(extra)}\nTotal: ${pesos(total)}`)) return;
     setOcupado(true);
     try {
       const r = ok(await db.from('transacciones').insert({
@@ -82,9 +109,9 @@ export default function Registrar() {
         codigo: f.codigo || null, nota: f.vence ? `Vence ${f.vence}` : null,
       }).select().single());
       if (ajustes.sonido === 'si') pitido();
-      setAviso({ tipo: 'ok', texto: `Registrado: ${r.producto} · recibo ${pesos(r.monto)} · adicional ${pesos(r.adicional)} · total ${pesos(+r.monto + +r.adicional)}` });
+      setAviso({ tipo: 'ok', texto: `Registrado: ${r.producto} · total ${pesos(+r.monto + +r.adicional)}${vuelta !== null && vuelta >= 0 ? ` · vueltas ${pesos(vuelta)}` : ''}` });
       setF(vacio()); setClave('');
-      scan.current?.focus();
+      buscador.current?.focus();
       cargarHoy();
     } catch { /* ok() ya mostró el error */ }
     finally { setOcupado(false); }
@@ -104,30 +131,16 @@ export default function Registrar() {
     catch { /* ok() ya mostró el error */ }
   }
 
-  const bienvenida = yo.nombre ? `Bienvenido, ${yo.nombre}` : 'Bienvenido';
   return (<>
     <section className="hero">
       <div>
-        <h1>{bienvenida}</h1>
+        <h1>{caja.nombre}</h1>
         <p>{ajustes.mensaje || 'Realiza tus operaciones de forma segura y confiable.'}</p>
       </div>
       <div className="hero-der">
         <span className="en-vivo"><i /> En vivo · {caja.nombre}</span>
         <FechaHora />
       </div>
-    </section>
-
-    <section className="acciones" aria-label="Operaciones">
-      {activos.map((p, i) => {
-        const c = tema.acciones[i % tema.acciones.length];
-        return (
-          <button key={p.id} type="button" className={`accion ${String(f.producto_id) === String(p.id) ? 'activa' : ''}`}
-            style={{ '--c': c, '--ct': textoSobre(c) }} onClick={() => elegirProducto(p)}>
-            <Icono n={iconoProducto(p.nombre)} size={36} sw={2.2} />
-            <span>{p.nombre}</span>
-          </button>);
-      })}
-      {!activos.length && <p className="suave">No hay productos activos. Agrégalos en Configuración.</p>}
     </section>
 
     <section className="kpis">
@@ -151,42 +164,71 @@ export default function Registrar() {
 
     <section className="dos">
       <form className="panel" onSubmit={guardar}>
-        <header className="panel-head"><Icono n="codigo" size={20} /> Registrar operación</header>
+        <header className="panel-head"><Icono n="codigo" size={20} /> Nueva operación</header>
         <div className="panel-body">
-          <div className="escaner">
-            <Icono n="codigo" size={26} />
-            <input ref={scan} autoFocus placeholder="Escanea el código de barras"
-              aria-label="Código de barras" onKeyDown={escanear} />
+          <div className="buscar">
+            <div className="escaner">
+              <Icono n="codigo" size={26} />
+              <input ref={buscador} value={busq} onChange={e => setBusq(e.target.value)} onKeyDown={alEnter}
+                placeholder="Escanea el código o escribe el servicio (ej: crédito, luz, retiro)"
+                aria-label="Escanear código o buscar servicio" autoComplete="off" />
+            </div>
+            {sugerencias.length > 0 && (
+              <ul className="sugerencias" role="listbox">
+                {sugerencias.map((p, i) => (
+                  <li key={p.id}><button type="button" onClick={() => elegirProducto(p)} className={i === 0 ? 'primera' : ''}>
+                    <Icono n={iconoProducto(p.nombre)} size={18} /> {p.nombre}{i === 0 && <kbd>Enter</kbd>}
+                  </button></li>))}
+              </ul>)}
           </div>
+
           <p className={`estado ${aviso.tipo}`} aria-live="polite">{aviso.texto || '\u00a0'}</p>
 
+          {producto && (
+            <div className="elegido">
+              <span className="chip-prod"><Icono n={iconoProducto(producto.nombre)} size={18} /> {producto.nombre}</span>
+              <button type="button" className="quitar" onClick={() => setF(v => ({ ...v, producto_id: '' }))} aria-label="Quitar servicio">Cambiar</button>
+            </div>)}
+
           <div className="rejilla">
-            <label>Producto
-              <select value={f.producto_id} onChange={e => setF({ ...f, producto_id: e.target.value })}>
-                <option value="">Elige…</option>
-                {activos.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-              </select></label>
-            <label>Valor del recibo
-              <input type="number" min="0" step="any" inputMode="numeric" value={f.monto} onChange={e => setF({ ...f, monto: e.target.value })} /></label>
-            <label>Referencia
-              <input value={f.referencia} onChange={e => setF({ ...f, referencia: e.target.value })} /></label>
+            <label>{etiquetaMonto}
+              <input ref={valorRef} type="number" min="0" step="any" inputMode="numeric" value={f.monto}
+                onChange={e => setF({ ...f, monto: e.target.value })} disabled={!producto} /></label>
+            <label>Referencia (opcional)
+              <input value={f.referencia} onChange={e => setF({ ...f, referencia: e.target.value })} disabled={!producto} /></label>
           </div>
 
           <div className="desglose">
-            {extra === undefined && <p className="suave">Elige el producto y escribe el valor para ver el total.</p>}
+            {!producto && <p className="suave">Escanea el recibo o busca el servicio para empezar.</p>}
+            {producto && extra === undefined && <p className="suave">Escribe el valor para ver el adicional y el total.</p>}
             {extra === null && <p className="error">No hay tarifa configurada para ese valor.</p>}
             {typeof extra === 'number' && <>
-              <div><small>Recibo</small><b>{pesos(monto)}</b></div>
+              <div><small>Valor</small><b>{pesos(monto)}</b></div>
               <div><small>Adicional</small><b>{pesos(extra)}</b></div>
               <div className="gran"><small>Total a cobrar</small><b>{pesos(total)}</b></div>
             </>}
           </div>
 
+          {total !== null && (
+            <div className="efectivo">
+              <label>Recibido en efectivo
+                <input type="number" min="0" step="any" inputMode="numeric" value={f.recibido}
+                  onChange={e => setF({ ...f, recibido: e.target.value })} placeholder="Escribe o toca un billete" /></label>
+              <div className="billetes">
+                {BILLETES.map(b => <button type="button" key={b} onClick={() => setF(v => ({ ...v, recibido: String(b) }))}>{pesos(b)}</button>)}
+              </div>
+              <div className={`vueltas ${vuelta !== null && vuelta < 0 ? 'falta' : ''}`}>
+                {vuelta === null && <span className="suave">Escribe cuánto recibes para ver las vueltas.</span>}
+                {vuelta !== null && vuelta >= 0 && <><small>Vueltas para el cliente</small><b>{pesos(vuelta)}</b></>}
+                {vuelta !== null && vuelta < 0 && <><small>Falta recibir</small><b>{pesos(-vuelta)}</b></>}
+              </div>
+            </div>)}
+
           <div className="acciones-form">
-            <button className="p grande" disabled={ocupado}><Icono n="check" size={20} sw={2.6} /> Registrar operación</button>
+            <button className="p grande" disabled={ocupado || !producto}><Icono n="check" size={20} sw={2.6} /> Registrar operación</button>
             {yo.rol === 'admin' && clave && producto && (
               <button type="button" className="s" onClick={asociar}>Guardar código {clave} en {producto.nombre}</button>)}
-            <button type="button" className="s" onClick={() => { setF(vacio()); setClave(''); setAviso({ tipo: '', texto: '' }); scan.current?.focus(); }}>Limpiar</button>
+            <button type="button" className="s" onClick={limpiar}>Limpiar</button>
           </div>
         </div>
       </form>
@@ -217,7 +259,7 @@ export default function Registrar() {
         <table className="tabla-resp">
           <thead><tr>
             <th>Hora</th><th>Producto</th><th>Referencia</th>
-            <th className="num">Recibo</th><th className="num">Adicional</th><th className="num">Total</th>
+            <th className="num">Valor</th><th className="num">Adicional</th><th className="num">Total</th>
             <th>Estado</th>{yo.rol === 'admin' && <th></th>}
           </tr></thead>
           <tbody>
@@ -226,7 +268,7 @@ export default function Registrar() {
                 <td data-label="Hora">{hora(x.fecha)}</td>
                 <td data-label="Producto"><span className="chip-prod"><Icono n={iconoProducto(x.producto)} size={16} /> {x.producto}</span></td>
                 <td data-label="Referencia">{x.referencia || '—'}</td>
-                <td data-label="Recibo" className="num">{pesos(x.monto)}</td>
+                <td data-label="Valor" className="num">{pesos(x.monto)}</td>
                 <td data-label="Adicional" className="num">{pesos(x.adicional)}</td>
                 <td data-label="Total" className="num"><b>{pesos(+x.monto + +x.adicional)}</b></td>
                 <td data-label="Estado">{x.anulada

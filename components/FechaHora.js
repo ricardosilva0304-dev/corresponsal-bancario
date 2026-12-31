@@ -32,8 +32,7 @@ export function RelojLateral() {
   const fecha = ahora.toLocaleDateString('es-CO', { timeZone: 'America/Bogota', weekday: 'long', day: 'numeric', month: 'short' });
   const dia = fecha.charAt(0).toUpperCase() + fecha.slice(1);
   return (
-    <div className="side-reloj">
-      <small>{dia}</small>
-      <div className="digitos"><b>{v('hour')}</b><b className="mm">{v('minute')}</b><sup>{v('second')}</sup></div>
+    <div className="side-reloj" title={dia}>
+      <div className="digitos"><b>{v('hour')}</b><span><b className="mm">{v('minute')}</b><sup>{v('second')}</sup></span></div>
     </div>);
 }

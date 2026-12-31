@@ -129,10 +129,7 @@ export default function Shell({ children }) {
             <span className="marca-ico">
               {tema.mostrar_logo && tema.logo ? <img src={tema.logo} alt="" /> : <Icono n="banco" size={24} sw={2.2} />}
             </span>
-            <div>
-              <strong>{nombre}</strong>
-              <small>Corresponsal bancario</small>
-            </div>
+            <strong>{nombre}</strong>
           </div>
           <nav className="side-nav">
             {menu.map(([h, n, ic]) => (
@@ -142,12 +139,11 @@ export default function Shell({ children }) {
           </nav>
           <div className="side-pie">
             <div className="side-usuario">
-              <span className="caja-chip"><i className="punto" /> {caja.nombre}</span>
-              <button className="cambiar-caja" onClick={cambiarCaja}>Cambiar de caja</button>
-              <small>{operador} · {rolTxt}</small>
+              <strong>{caja.nombre}</strong>
+              <button className="cambiar-caja" onClick={cambiarCaja}>Cambiar caja</button>
             </div>
             <RelojLateral />
-            <button className="side-salir" onClick={salir}><Icono n="salir" size={20} /> Salir</button>
+            <button className="side-salir" onClick={salir}><Icono n="salir" size={22} /> Salir</button>
           </div>
         </aside>
         {menuAbierto && <div className="velo" onClick={() => setMenuAbierto(false)} />}
