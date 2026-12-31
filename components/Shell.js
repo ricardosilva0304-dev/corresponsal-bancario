@@ -8,14 +8,12 @@ import { cajaGuardada, guardarCaja, sesionDispositivo } from '../lib/caja';
 import { Icono } from './Iconos';
 import { RelojLateral } from './FechaHora';
 import { CajaPicker, AdminAcceso } from './Cajas';
+import { EQUIPO_EMAIL, EQUIPO_PASS } from '../lib/equipo';
 
 const Ctx = createContext({});
 export const useApp = () => useContext(Ctx);
 const CACHE = 'corresponsal-tema';
 const NOMBRE_DEFECTO = 'Multipagos';
-// Cuenta compartida de las cajas: el equipo entra sola, sin pedir nada a quien opera
-const EQUIPO_EMAIL = process.env.NEXT_PUBLIC_EQUIPO_EMAIL || '';
-const EQUIPO_PASS = process.env.NEXT_PUBLIC_EQUIPO_PASSWORD || '';
 const LATIDO_MS = 20000; // cada 20 s el equipo confirma que sigue en su caja
 
 export default function Shell({ children }) {
@@ -43,7 +41,6 @@ export default function Shell({ children }) {
   const cargar = useCallback(async () => {
     const { data: { session } } = await db.auth.getSession();
     if (!session) {
-      if (!EQUIPO_EMAIL) return set({ error: 'Falta configurar la cuenta de las cajas (NEXT_PUBLIC_EQUIPO_EMAIL).' });
       const { error } = await db.auth.signInWithPassword({ email: EQUIPO_EMAIL, password: EQUIPO_PASS });
       if (error) return set({ error: 'No se pudo conectar las cajas. Avisa al administrador.' });
       return cargar();
