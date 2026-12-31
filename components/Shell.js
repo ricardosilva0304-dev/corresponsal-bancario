@@ -5,10 +5,12 @@ import { usePathname } from 'next/navigation';
 import { db, ok } from '../lib/supabase';
 import { aplicarTema, combinar } from '../lib/tema';
 import { Icono } from './Iconos';
+import { RelojLateral } from './FechaHora';
 
 const Ctx = createContext({});
 export const useApp = () => useContext(Ctx);
-const CACHE = 'corresponsal-tema'; // solo para pintar los colores antes de cargar (por dispositivo)
+const CACHE = 'corresponsal-tema';
+const NOMBRE_DEFECTO = 'Multipagos'; // solo para pintar los colores antes de cargar (por dispositivo)
 
 function Acceso({ onEntrar }) {
   const [ver, setVer] = useState(false);
@@ -17,8 +19,8 @@ function Acceso({ onEntrar }) {
       <section className="acceso-marca">
         <div className="acceso-marca-in">
           <div className="logo-grande"><Icono n="banco" size={40} sw={1.8} /></div>
-          <h1>Corresponsal<br />Bancario</h1>
-          <p>Realiza tus operaciones de forma segura y confiable.</p>
+          <h1>Multipagos</h1>
+          <p>Corresponsal bancario. Realiza tus operaciones de forma segura y confiable.</p>
           <ul>
             <li><Icono n="codigo" size={18} /> Lectura automática de códigos de barras</li>
             <li><Icono n="monedas" size={18} /> Adicionales y totales al instante</li>
@@ -53,8 +55,17 @@ export default function Shell({ children }) {
     try { return combinar(localStorage.getItem(CACHE)); } catch { return combinar(''); }
   });
   const ruta = usePathname();
+  const [menuAbierto, setMenuAbierto] = useState(false);
 
   useEffect(() => { aplicarTema(tema); }, [tema]);
+  // Al cambiar de página se cierra el menú móvil; Escape también lo cierra
+  useEffect(() => { setMenuAbierto(false); }, [ruta]);
+  useEffect(() => {
+    const esc = e => { if (e.key === 'Escape') setMenuAbierto(false); };
+    window.addEventListener('keydown', esc);
+    document.body.style.overflow = menuAbierto ? 'hidden' : '';
+    return () => window.removeEventListener('keydown', esc);
+  }, [menuAbierto]);
 
   const cargar = useCallback(async () => {
     const { data: { session } } = await db.auth.getSession();
@@ -98,38 +109,45 @@ export default function Shell({ children }) {
 
   const menu = [['/', 'Registrar', 'codigo'], ['/reportes', 'Reportes', 'grafico']];
   if (s.yo.rol === 'admin') menu.push(['/configuracion', 'Configuración', 'ajustes']);
+  const nombre = s.ajustes.nombre_negocio || NOMBRE_DEFECTO;
   const rolTxt = s.yo.rol === 'admin' ? 'Administrador' : 'Cajero';
   return (
     <Ctx.Provider value={{ ...s, tema, cargar }}>
-      <header className="barra">
-        <div className="barra-in">
-          <div className="marca">
+      <div className="app">
+        <aside className={`sidebar ${menuAbierto ? 'abierto' : ''}`} aria-label="Menú principal">
+          <button className="cerrar-menu" onClick={() => setMenuAbierto(false)} aria-label="Cerrar menú"><Icono n="cerrar" size={20} /></button>
+          <div className="side-marca">
             <span className="marca-ico">
               {tema.mostrar_logo && tema.logo ? <img src={tema.logo} alt="" /> : <Icono n="banco" size={24} sw={2.2} />}
             </span>
             <div>
-              <strong>{s.ajustes.nombre_negocio || 'Corresponsal Bancario'}</strong>
-              <small>{s.ajustes.subtitulo || 'Punto de servicio'}</small>
+              <strong>{nombre}</strong>
+              <small>Corresponsal bancario</small>
             </div>
           </div>
-          <div className="barra-der">
-            <div className="pildora">
-              <Icono n="usuario" size={18} />
-              <span>Usuario: <b>{s.yo.nombre || s.yo.email}</b></span>
-              <em>{rolTxt}</em>
+          <nav className="side-nav">
+            {menu.map(([h, n, ic]) => (
+              <Link key={h} href={h} className={ruta === h ? 'activo' : ''}>
+                <Icono n={ic} size={22} /><span>{n}</span>
+              </Link>))}
+          </nav>
+          <div className="side-pie">
+            <div className="side-usuario">
+              <strong>{s.yo.nombre || s.yo.email}</strong>
+              <small>{rolTxt}</small>
             </div>
-            <button className="btn-salir" onClick={salir}><Icono n="salir" size={18} /> Cerrar sesión</button>
+            <RelojLateral />
+            <button className="side-salir" onClick={salir}><Icono n="salir" size={20} /> Salir</button>
           </div>
+        </aside>
+        {menuAbierto && <div className="velo" onClick={() => setMenuAbierto(false)} />}
+        <div className="area">
+          <div className="topbar">
+            <button className="hamb" onClick={() => setMenuAbierto(true)} aria-label="Abrir menú"><Icono n="menu" size={24} /></button>
+            <strong>{nombre}</strong>
+          </div>
+          <main className="contenido">{children}</main>
         </div>
-      </header>
-      <main className="contenido">
-        <nav className="menu" aria-label="Principal">
-          {menu.map(([h, n, ic]) => (
-            <Link key={h} href={h} className={ruta === h ? 'activo' : ''}>
-              <Icono n={ic} size={18} /> {n}
-            </Link>))}
-        </nav>
-        {children}
-      </main>
+      </div>
     </Ctx.Provider>);
 }

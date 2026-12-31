@@ -1,6 +1,17 @@
 import './globals.css';
 import Shell from '../components/Shell';
-export const metadata = { title: 'Corresponsal' };
+
+export const metadata = { title: 'Multipagos' };
+
 export default function Layout({ children }) {
-  return <html lang="es"><body><Shell>{children}</Shell></body></html>;
+  return (
+    <html lang="es">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+      </head>
+      <body><Shell>{children}</Shell></body>
+    </html>
+  );
 }

@@ -4,7 +4,7 @@ import { useApp } from '../../components/Shell';
 import { Icono } from '../../components/Iconos';
 import { db, ok } from '../../lib/supabase';
 import { dia } from '../../lib/utils';
-import { BASE, FUENTES, NOMBRES_ACCION, PRESETS, aplicarTema } from '../../lib/tema';
+import { BASE, NOMBRES_ACCION, PRESETS, aplicarTema } from '../../lib/tema';
 
 // Tablas con formularios genéricos: columna, etiqueta, tipo
 const T = {
@@ -29,6 +29,11 @@ const CAMPOS_COLOR = [
   ['borde', 'Bordes y líneas'],
   ['exito', 'Color de éxito (ingresos y confirmaciones)'],
   ['peligro', 'Color de alerta (anulaciones y errores)'],
+];
+
+const CAMPOS_SIDE = [
+  ['side_fondo', 'Fondo del menú'], ['side_texto', 'Texto del menú'],
+  ['side_activo', 'Opción activa'], ['side_acento', 'Acento (reloj y salir)'],
 ];
 
 function Apariencia() {
@@ -63,6 +68,14 @@ function Apariencia() {
           </label>))}
       </div>
 
+      <h3>Menú lateral</h3>
+      <div className="rejilla">
+        {CAMPOS_SIDE.map(([k, et]) => (
+          <label key={k}>{et}
+            <span className="color"><input type="color" value={t[k]} onChange={e => cambiar({ [k]: e.target.value })} /><code>{t[k]}</code></span>
+          </label>))}
+      </div>
+
       <h3>Colores de los botones de operación</h3>
       <div className="rejilla">
         {t.acciones.map((c, i) => (
@@ -84,14 +97,6 @@ function Apariencia() {
         <label>Densidad
           <select value={t.densidad} onChange={e => cambiar({ densidad: e.target.value })}>
             <option value="compacta">Compacta</option><option value="normal">Normal</option><option value="amplia">Amplia</option>
-          </select></label>
-        <label>Tipografía
-          <select value={t.fuente} onChange={e => cambiar({ fuente: e.target.value })}>
-            {Object.entries(FUENTES).map(([k, v]) => <option key={k} value={k}>{v.nombre}</option>)}
-          </select></label>
-        <label>Encabezado
-          <select value={t.encabezado} onChange={e => cambiar({ encabezado: e.target.value })}>
-            <option value="barra">Degradado de color</option><option value="lineal">Sencillo sobre fondo</option>
           </select></label>
       </div>
     </section>
