@@ -4,7 +4,7 @@ import { useApp } from '../components/Shell';
 import { Icono, iconoProducto } from '../components/Iconos';
 import { FechaHora } from '../components/FechaHora';
 import { db, ok } from '../lib/supabase';
-import { calcular, hora, inicioHoy, leerCodigo, pesos, pitido } from '../lib/utils';
+import { calcular, inicioHoy, leerCodigo, pesos, pitido } from '../lib/utils';
 
 const BILLETES = [2000, 5000, 10000, 20000, 50000, 100000];
 const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -71,7 +71,7 @@ export default function Registrar() {
   function escanear(codigo) {
     const d = leerCodigo(codigo);
     const p = activos.find(x => x.codigo_barras && x.codigo_barras === d.clave);
-    setF({ producto_id: p ? p.id : '', monto: d.valor ?? '', referencia: d.ref ?? '', codigo, vence: d.fecha ?? '', recibido: '' });
+    setF({ producto_id: p ? p.id : '', monto: d.valor ?? '', referencia: '', codigo, vence: d.fecha ?? '', recibido: '' });
     setClave(p ? '' : d.clave);
     let texto = p ? `Detectado: ${p.nombre}` : `Código no reconocido (${d.clave}). Elige el servicio.`;
     if (d.valor != null) texto += ` · valor ${pesos(d.valor)}`;
@@ -105,7 +105,7 @@ export default function Registrar() {
     setOcupado(true);
     try {
       const r = ok(await db.from('transacciones').insert({
-        producto_id: producto.id, caja_id: caja.id, monto, referencia: f.referencia.trim() || null,
+        producto_id: producto.id, caja_id: caja.id, monto, referencia: null,
         codigo: f.codigo || null, nota: f.vence ? `Vence ${f.vence}` : null,
       }).select().single());
       if (ajustes.sonido === 'si') pitido();
@@ -125,13 +125,7 @@ export default function Registrar() {
     } catch { /* ok() ya mostró el error */ }
   }
 
-  async function anular(id) {
-    if (!confirm('¿Anular esta operación? Dejará de sumar en los totales.')) return;
-    try { ok(await db.from('transacciones').update({ anulada: true }).eq('id', id)); cargarHoy(); }
-    catch { /* ok() ya mostró el error */ }
-  }
-
-  return (<>
+  return (<div className="registrar-completo">
     <section className="hero">
       <div>
         <h1>{caja.nombre}</h1>
@@ -143,24 +137,6 @@ export default function Registrar() {
       </div>
     </section>
 
-    <section className="kpis">
-      <div className="kpi" style={{ '--c': 'var(--primario)' }}>
-        <span className="kpi-ico"><Icono n="lista" size={24} /></span>
-        <div><small>Operaciones hoy</small><b>{vigentes.length}</b></div>
-      </div>
-      <div className="kpi" style={{ '--c': 'var(--acc4)' }}>
-        <span className="kpi-ico"><Icono n="billetera" size={24} /></span>
-        <div><small>Valor de recibos</small><b>{pesos(totMonto)}</b></div>
-      </div>
-      <div className="kpi" style={{ '--c': 'var(--exito)' }}>
-        <span className="kpi-ico"><Icono n="monedas" size={24} /></span>
-        <div><small>Adicionales</small><b>{pesos(totAdic)}</b></div>
-      </div>
-      <div className="kpi destacado">
-        <span className="kpi-ico"><Icono n="calculadora" size={24} /></span>
-        <div><small>Total cobrado</small><b>{pesos(totCobrado)}</b></div>
-      </div>
-    </section>
 
     <section className="dos">
       <form className="panel" onSubmit={guardar}>
@@ -190,12 +166,10 @@ export default function Registrar() {
               <button type="button" className="quitar" onClick={() => setF(v => ({ ...v, producto_id: '' }))} aria-label="Quitar servicio">Cambiar</button>
             </div>)}
 
-          <div className="rejilla">
+          <div className="rejilla rejilla-una">
             <label>{etiquetaMonto}
               <input ref={valorRef} type="number" min="0" step="any" inputMode="numeric" value={f.monto}
                 onChange={e => setF({ ...f, monto: e.target.value })} disabled={!producto} /></label>
-            <label>Referencia (opcional)
-              <input value={f.referencia} onChange={e => setF({ ...f, referencia: e.target.value })} disabled={!producto} /></label>
           </div>
 
           <div className="desglose">
@@ -250,43 +224,5 @@ export default function Registrar() {
       </aside>
     </section>
 
-    <section className="panel">
-      <header className="panel-head">
-        <Icono n="lista" size={20} /> Últimas transacciones
-        <span className="cuenta">{vigentes.length} válidas{hoy.length > limite ? ` · mostrando ${limite} de ${hoy.length}` : ''}</span>
-      </header>
-      <div className="tabla-wrap">
-        <table className="tabla-resp">
-          <thead><tr>
-            <th>Hora</th><th>Producto</th><th>Referencia</th>
-            <th className="num">Valor</th><th className="num">Adicional</th><th className="num">Total</th>
-            <th>Estado</th>{yo.rol === 'admin' && <th></th>}
-          </tr></thead>
-          <tbody>
-            {hoy.slice(0, limite).map(x => (
-              <tr key={x.id} className={x.anulada ? 'anulada' : ''}>
-                <td data-label="Hora">{hora(x.fecha)}</td>
-                <td data-label="Producto"><span className="chip-prod"><Icono n={iconoProducto(x.producto)} size={16} /> {x.producto}</span></td>
-                <td data-label="Referencia">{x.referencia || '—'}</td>
-                <td data-label="Valor" className="num">{pesos(x.monto)}</td>
-                <td data-label="Adicional" className="num">{pesos(x.adicional)}</td>
-                <td data-label="Total" className="num"><b>{pesos(+x.monto + +x.adicional)}</b></td>
-                <td data-label="Estado">{x.anulada
-                  ? <span className="chip peligro">Anulada</span>
-                  : <span className="chip exito">Válida</span>}</td>
-                {yo.rol === 'admin' && <td data-label="">{!x.anulada && <button className="peligro-btn" onClick={() => anular(x.id)}>Anular</button>}</td>}
-              </tr>))}
-          </tbody>
-          <tfoot><tr>
-            <th colSpan={3}>Total del día</th>
-            <th className="num">{pesos(totMonto)}</th>
-            <th className="num">{pesos(totAdic)}</th>
-            <th className="num">{pesos(totCobrado)}</th>
-            <th colSpan={yo.rol === 'admin' ? 2 : 1}></th>
-          </tr></tfoot>
-        </table>
-      </div>
-      {!hoy.length && <p className="suave vacio">Aún no hay servicios registrados hoy.</p>}
-    </section>
-  </>);
+  </div>);
 }
