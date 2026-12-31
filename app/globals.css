@@ -394,3 +394,4 @@ input[type=range]{width:100%;padding:0;accent-color:var(--primario);min-height:0
 
 /* Registrar ocupa todo el ancho de la pantalla en PC */
 main.contenido:has(.registrar-completo){max-width:none}
+.resumen-op-servicio{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.1em;color:var(--primario);margin-bottom:14px}

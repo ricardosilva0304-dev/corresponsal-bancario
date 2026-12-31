@@ -1,10 +1,10 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../components/Shell';
 import { Icono, iconoProducto } from '../components/Iconos';
 import { FechaHora } from '../components/FechaHora';
 import { db, ok } from '../lib/supabase';
-import { calcular, inicioHoy, leerCodigo, pesos, pitido } from '../lib/utils';
+import { calcular, leerCodigo, pesos, pitido } from '../lib/utils';
 
 const BILLETES = [2000, 5000, 10000, 20000, 50000, 100000];
 const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -14,16 +14,14 @@ const esCodigo = v => /\x1d/.test(v) || /^\](C1|I2)/.test(v) || /^\(\d{2,4}\)/.t
 export default function Registrar() {
   const { yo, productos, tarifas, ajustes, cargar, caja } = useApp();
   const activos = productos.filter(p => p.activo);
-  const vacio = () => ({ producto_id: '', monto: '', referencia: '', codigo: '', vence: '', recibido: '' });
+  const vacio = () => ({ producto_id: '', monto: '', codigo: '', vence: '', recibido: '' });
   const [f, setF] = useState(vacio);
   const [busq, setBusq] = useState('');
   const [clave, setClave] = useState('');
   const [aviso, setAviso] = useState({ tipo: '', texto: '' });
   const [ocupado, setOcupado] = useState(false);
-  const [hoy, setHoy] = useState([]);
   const buscador = useRef(null);
   const valorRef = useRef(null);
-  const limite = +ajustes.filas_tabla || 50;
 
   const producto = activos.find(p => String(p.id) === String(f.producto_id));
   const monto = f.monto === '' ? NaN : Number(f.monto);
@@ -35,29 +33,7 @@ export default function Registrar() {
   const sugerencias = busq.trim() && !esCodigo(busq.trim())
     ? activos.filter(p => norm(p.nombre).includes(norm(busq.trim()))).slice(0, 6) : [];
 
-  // Solo las operaciones de ESTA caja; se actualiza en tiempo real
-  const cargarHoy = useCallback(async () => {
-    setHoy(ok(await db.from('transacciones').select('*, perfiles(nombre)')
-      .eq('caja_id', caja.id).gte('fecha', inicioHoy()).order('fecha', { ascending: false }).limit(1000)));
-  }, [caja.id]);
-  useEffect(() => { cargarHoy(); }, [cargarHoy]);
-  useEffect(() => {
-    const canal = db.channel(`caja-${caja.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'transacciones', filter: `caja_id=eq.${caja.id}` }, () => cargarHoy())
-      .subscribe();
-    return () => { db.removeChannel(canal); };
-  }, [caja.id, cargarHoy]);
-
   useEffect(() => { buscador.current?.focus(); }, []);
-
-  const vigentes = hoy.filter(x => !x.anulada);
-  const suma = k => vigentes.reduce((a, x) => a + Number(x[k] || 0), 0);
-  const totMonto = suma('monto'), totAdic = suma('adicional'), totCobrado = totMonto + totAdic;
-  const porProducto = Object.values(vigentes.reduce((m, x) => {
-    (m[x.producto] ??= { nombre: x.producto, n: 0, monto: 0, adic: 0 });
-    m[x.producto].n++; m[x.producto].monto += +x.monto; m[x.producto].adic += +x.adicional;
-    return m;
-  }, {}));
 
   const etiquetaMonto = /retiro|dep[oó]sito|recarga/i.test(producto?.nombre || '') ? 'Monto' : 'Valor del recibo';
 
@@ -71,7 +47,7 @@ export default function Registrar() {
   function escanear(codigo) {
     const d = leerCodigo(codigo);
     const p = activos.find(x => x.codigo_barras && x.codigo_barras === d.clave);
-    setF({ producto_id: p ? p.id : '', monto: d.valor ?? '', referencia: '', codigo, vence: d.fecha ?? '', recibido: '' });
+    setF({ producto_id: p ? p.id : '', monto: d.valor ?? '', codigo, vence: d.fecha ?? '', recibido: '' });
     setClave(p ? '' : d.clave);
     let texto = p ? `Detectado: ${p.nombre}` : `Código no reconocido (${d.clave}). Elige el servicio.`;
     if (d.valor != null) texto += ` · valor ${pesos(d.valor)}`;
@@ -112,7 +88,6 @@ export default function Registrar() {
       setAviso({ tipo: 'ok', texto: `Registrado: ${r.producto} · total ${pesos(+r.monto + +r.adicional)}${vuelta !== null && vuelta >= 0 ? ` · vueltas ${pesos(vuelta)}` : ''}` });
       setF(vacio()); setClave('');
       buscador.current?.focus();
-      cargarHoy();
     } catch { /* ok() ya mostró el error */ }
     finally { setOcupado(false); }
   }
@@ -137,7 +112,6 @@ export default function Registrar() {
       </div>
     </section>
 
-
     <section className="dos">
       <form className="panel" onSubmit={guardar}>
         <header className="panel-head"><Icono n="codigo" size={20} /> Nueva operación</header>
@@ -146,7 +120,7 @@ export default function Registrar() {
             <div className="escaner">
               <Icono n="codigo" size={26} />
               <input ref={buscador} value={busq} onChange={e => setBusq(e.target.value)} onKeyDown={alEnter}
-                placeholder="Escanea el código o escribe el servicio (ej: crédito, luz, retiro)"
+                placeholder="Escanea el código o escribe el servicio (ej: nequi, crédito, luz)"
                 aria-label="Escanear código o buscar servicio" autoComplete="off" />
             </div>
             {sugerencias.length > 0 && (
@@ -172,17 +146,6 @@ export default function Registrar() {
                 onChange={e => setF({ ...f, monto: e.target.value })} disabled={!producto} /></label>
           </div>
 
-          <div className="desglose">
-            {!producto && <p className="suave">Escanea el recibo o busca el servicio para empezar.</p>}
-            {producto && extra === undefined && <p className="suave">Escribe el valor para ver el adicional y el total.</p>}
-            {extra === null && <p className="error">No hay tarifa configurada para ese valor.</p>}
-            {typeof extra === 'number' && <>
-              <div><small>Valor</small><b>{pesos(monto)}</b></div>
-              <div><small>Adicional</small><b>{pesos(extra)}</b></div>
-              <div className="gran"><small>Total a cobrar</small><b>{pesos(total)}</b></div>
-            </>}
-          </div>
-
           {total !== null && (
             <div className="efectivo">
               <label>Recibido en efectivo
@@ -190,11 +153,6 @@ export default function Registrar() {
                   onChange={e => setF({ ...f, recibido: e.target.value })} placeholder="Escribe o toca un billete" /></label>
               <div className="billetes">
                 {BILLETES.map(b => <button type="button" key={b} onClick={() => setF(v => ({ ...v, recibido: String(b) }))}>{pesos(b)}</button>)}
-              </div>
-              <div className={`vueltas ${vuelta !== null && vuelta < 0 ? 'falta' : ''}`}>
-                {vuelta === null && <span className="suave">Escribe cuánto recibes para ver las vueltas.</span>}
-                {vuelta !== null && vuelta >= 0 && <><small>Vueltas para el cliente</small><b>{pesos(vuelta)}</b></>}
-                {vuelta !== null && vuelta < 0 && <><small>Falta recibir</small><b>{pesos(-vuelta)}</b></>}
               </div>
             </div>)}
 
@@ -208,21 +166,29 @@ export default function Registrar() {
       </form>
 
       <aside className="panel">
-        <header className="panel-head"><Icono n="calculadora" size={20} /> Resumen de {caja.nombre} hoy</header>
+        <header className="panel-head"><Icono n="calculadora" size={20} /> Resumen de la operación</header>
         <div className="panel-body">
-          {porProducto.length ? porProducto.map(g => (
-            <div className="linea-resumen" key={g.nombre}>
-              <div><b>{g.nombre}</b><small>{g.n} {g.n === 1 ? 'operación' : 'operaciones'}</small></div>
-              <span>{pesos(g.monto + g.adic)}</span>
-            </div>)) : <p className="suave">Aún no hay operaciones hoy.</p>}
-          <div className="totales-caja">
-            <div><span>Valor de recibos</span><b>{pesos(totMonto)}</b></div>
-            <div><span>Adicionales</span><b className="exito-t">{pesos(totAdic)}</b></div>
-            <div className="gran"><span>Total cobrado</span><b>{pesos(totCobrado)}</b></div>
-          </div>
+          {!producto && <p className="suave">Escanea el recibo o busca el servicio. Aquí verás el total y las vueltas del cliente.</p>}
+          {producto && (
+            <>
+              <div className="resumen-op-servicio"><Icono n={iconoProducto(producto.nombre)} size={20} /> {producto.nombre}</div>
+              {extra === undefined && <p className="suave">Escribe el valor para ver el adicional y el total.</p>}
+              {extra === null && <p className="error">No hay tarifa configurada para ese valor.</p>}
+              {typeof extra === 'number' && (
+                <div className="totales-caja">
+                  <div><span>Valor</span><b>{pesos(monto)}</b></div>
+                  <div><span>Adicional</span><b className="exito-t">{pesos(extra)}</b></div>
+                  <div className="gran"><span>Total a cobrar</span><b>{pesos(total)}</b></div>
+                  {!Number.isNaN(recibido) && (
+                    <div><span>Recibido</span><b>{pesos(recibido)}</b></div>)}
+                </div>)}
+              {vuelta !== null && vuelta >= 0 && (
+                <div className="vueltas"><div><small>Vueltas para el cliente</small><b>{pesos(vuelta)}</b></div></div>)}
+              {vuelta !== null && vuelta < 0 && (
+                <div className="vueltas falta"><div><small>Falta recibir</small><b>{pesos(-vuelta)}</b></div></div>)}
+            </>)}
         </div>
       </aside>
     </section>
-
   </div>);
 }
