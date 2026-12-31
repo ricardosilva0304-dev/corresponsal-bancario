@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../components/Shell';
 import { Icono, iconoProducto } from '../components/Iconos';
-import { FechaHora } from '../components/FechaHora';
 import { db, ok } from '../lib/supabase';
 import { calcular, leerCodigo, pesos, pitido } from '../lib/utils';
 
@@ -105,17 +104,6 @@ export default function Registrar() {
   }
 
   return (<div className="registrar-completo">
-    <section className="hero">
-      <div>
-        <h1>{caja.nombre}</h1>
-        <p>{ajustes.mensaje || 'Realiza tus operaciones de forma segura y confiable.'}</p>
-      </div>
-      <div className="hero-der">
-        <span className="en-vivo"><i /> En vivo · {caja.nombre}</span>
-        <FechaHora />
-      </div>
-    </section>
-
     <section className="dos">
       <form className="panel" onSubmit={guardar}>
         <header className="panel-head"><Icono n="codigo" size={20} /> Nueva operación</header>
