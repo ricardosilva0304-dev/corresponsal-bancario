@@ -27,8 +27,9 @@ export default function Reportes() {
   const validas = filas.filter(x => !x.anulada);
   const suma = k => validas.reduce((a, x) => a + +x[k], 0);
   const campo = k => ({ value: f[k], onChange: e => setF({ ...f, [k]: e.target.value }) });
-  const datos = x => [new Date(x.fecha).toLocaleString('es-CO', { timeZone: 'America/Bogota' }), x.producto, x.monto, x.adicional, x.referencia, x.perfiles?.nombre, x.anulada ? 'Anulada' : 'Válida'];
-  const titulos = ['Fecha', 'Producto', 'Monto', 'Adicional', 'Referencia', 'Usuario', 'Estado'];
+  const datos = x => [new Date(x.fecha).toLocaleString('es-CO', { timeZone: 'America/Bogota' }), x.producto, x.monto, x.adicional, +x.monto + +x.adicional, x.referencia, x.perfiles?.nombre, x.anulada ? 'Anulada' : 'Válida'];
+  const titulos = ['Fecha', 'Producto', 'Recibo', 'Adicional', 'Total', 'Referencia', 'Cajero', 'Estado'];
+  const MONEDA = [2, 3, 4];
   function descargar() {
     const c = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
     const a = document.createElement('a');
@@ -43,11 +44,20 @@ export default function Reportes() {
         {productos.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></label>
       <button onClick={descargar}>Descargar CSV</button>
     </section>
+    <section className="resumen">
+      <div className="tarjeta"><span>Operaciones válidas</span><b>{validas.length}</b></div>
+      <div className="tarjeta"><span>Valor de recibos</span><b>{pesos(suma('monto'))}</b></div>
+      <div className="tarjeta"><span>Adicionales</span><b>{pesos(suma('adicional'))}</b></div>
+      <div className="tarjeta destacada"><span>Total cobrado</span><b>{pesos(suma('monto') + suma('adicional'))}</b></div>
+    </section>
     <section className="card">
-      <div className="total">Adicionales {pesos(suma('adicional'))}</div>
-      <p>{validas.length} operaciones, {pesos(suma('monto'))} movidos</p>
-      <table><thead><tr>{titulos.map(t => <th key={t}>{t}</th>)}</tr></thead>
-        <tbody>{filas.map(x => <tr key={x.id}>{datos(x).map((v, i) => <td key={i}>{i === 2 || i === 3 ? pesos(v) : v}</td>)}</tr>)}</tbody></table>
+      <div className="tabla-wrap"><table>
+        <thead><tr>{titulos.map((t, i) => <th key={t} className={MONEDA.includes(i) ? 'num' : ''}>{t}</th>)}</tr></thead>
+        <tbody>{filas.map(x => <tr key={x.id} className={x.anulada ? 'anulada' : ''}>
+          {datos(x).map((v, i) => <td key={i} className={MONEDA.includes(i) ? 'num' : ''}>{i === 0 ? v : MONEDA.includes(i) ? pesos(v) : v}</td>)}
+        </tr>)}</tbody>
+      </table></div>
+      {!filas.length && <p className="suave">No hay operaciones en este rango.</p>}
     </section>
   </>);
 }
