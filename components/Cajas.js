@@ -4,7 +4,7 @@ import { db } from '../lib/supabase';
 import { Icono } from './Iconos';
 
 // Pantalla para elegir caja. Se actualiza en tiempo real cuando otro equipo ocupa o libera una caja.
-export function CajaPicker({ sesion, operador, onElegir, onSalir }) {
+export function CajaPicker({ sesion, operador, onElegir, onAdmin }) {
   const [cajas, setCajas] = useState(null);
   const [trabajando, setTrabajando] = useState(false);
   const [msg, setMsg] = useState('');
@@ -46,8 +46,8 @@ export function CajaPicker({ sesion, operador, onElegir, onSalir }) {
     <div className="picker">
       <section className="picker-card">
         <div className="picker-marca"><Icono n="banco" size={30} sw={2} /></div>
-        <h1>¿En qué caja trabajas?</h1>
-        <p className="suave">Elige una caja libre. Las ocupadas por otro equipo aparecen bloqueadas y se actualizan solas.</p>
+        <h1>Elige tu caja</h1>
+        <p className="suave">Toca tu caja para empezar. Las ocupadas aparecen bloqueadas y se actualizan solas.</p>
 
         <div className="cajas-grid">
           {lista.map(c => {
@@ -77,7 +77,37 @@ export function CajaPicker({ sesion, operador, onElegir, onSalir }) {
           </div>)}
 
         {msg && <p className="estado error">{msg}</p>}
-        <button className="s bloque salir-picker" onClick={onSalir}><Icono n="salir" size={18} /> Cerrar sesión</button>
+        <button className="s bloque salir-picker" onClick={onAdmin}><Icono n="candado" size={18} /> Entrar como administrador</button>
+      </section>
+    </div>);
+}
+
+// Acceso del administrador: su propia cuenta, distinta de la de las cajas
+export function AdminAcceso({ onVolver, onListo }) {
+  const [msg, setMsg] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  async function entrar(e) {
+    e.preventDefault();
+    setEnviando(true); setMsg('');
+    const { email, password } = Object.fromEntries(new FormData(e.target));
+    const { error } = await db.auth.signInWithPassword({ email, password });
+    setEnviando(false);
+    if (error) return setMsg('Correo o contraseña incorrectos.');
+    onListo();
+  }
+  return (
+    <div className="picker">
+      <section className="picker-card">
+        <div className="picker-marca"><Icono n="candado" size={30} sw={2} /></div>
+        <h1>Administrador</h1>
+        <p className="suave">Solo para cambiar tarifas, productos y usuarios.</p>
+        <form onSubmit={entrar} className="formulario">
+          <label>Correo<input name="email" type="email" autoComplete="username" required /></label>
+          <label>Contraseña<input name="password" type="password" autoComplete="current-password" required /></label>
+          <button className="p bloque" disabled={enviando}>Entrar</button>
+        </form>
+        {msg && <p className="estado error">{msg}</p>}
+        <button className="s bloque salir-picker" onClick={onVolver}>Volver a las cajas</button>
       </section>
     </div>);
 }

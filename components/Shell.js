@@ -7,50 +7,16 @@ import { aplicarTema, combinar } from '../lib/tema';
 import { cajaGuardada, guardarCaja, sesionDispositivo } from '../lib/caja';
 import { Icono } from './Iconos';
 import { RelojLateral } from './FechaHora';
-import { CajaPicker } from './Cajas';
+import { CajaPicker, AdminAcceso } from './Cajas';
 
 const Ctx = createContext({});
 export const useApp = () => useContext(Ctx);
 const CACHE = 'corresponsal-tema';
 const NOMBRE_DEFECTO = 'Multipagos';
+// Cuenta compartida de las cajas: el equipo entra sola, sin pedir nada a quien opera
+const EQUIPO_EMAIL = process.env.NEXT_PUBLIC_EQUIPO_EMAIL || '';
+const EQUIPO_PASS = process.env.NEXT_PUBLIC_EQUIPO_PASSWORD || '';
 const LATIDO_MS = 20000; // cada 20 s el equipo confirma que sigue en su caja
-
-function Acceso({ onEntrar }) {
-  const [ver, setVer] = useState(false);
-  return (
-    <div className="acceso">
-      <section className="acceso-marca">
-        <div className="acceso-marca-in">
-          <div className="logo-grande"><Icono n="banco" size={40} sw={1.8} /></div>
-          <h1>Multipagos</h1>
-          <p>Corresponsal bancario. Realiza tus operaciones de forma segura y confiable.</p>
-          <ul>
-            <li><Icono n="codigo" size={18} /> Lectura automática de códigos de barras</li>
-            <li><Icono n="monedas" size={18} /> Adicionales y totales al instante</li>
-            <li><Icono n="candado" size={18} /> Acceso protegido por usuario</li>
-          </ul>
-        </div>
-        <span className="burbuja b1" /><span className="burbuja b2" />
-      </section>
-      <section className="acceso-form">
-        <form className="login-card" onSubmit={onEntrar}>
-          <h2>Iniciar sesión</h2>
-          <p className="suave">Solo se pide una vez en este equipo. Después eliges tu caja.</p>
-          <label className="campo">Correo
-            <span className="entrada"><Icono n="sobre" size={20} />
-              <input name="email" type="email" required autoComplete="email" placeholder="tu@correo.com" /></span>
-          </label>
-          <label className="campo">Contraseña
-            <span className="entrada"><Icono n="candado" size={20} />
-              <input name="password" type={ver ? 'text' : 'password'} minLength={8} required autoComplete="current-password" placeholder="Mínimo 8 caracteres" />
-              <button type="button" className="ver" onClick={() => setVer(v => !v)}>{ver ? 'Ocultar' : 'Ver'}</button></span>
-          </label>
-          <button className="p bloque">Entrar</button>
-          <button value="nuevo" className="s bloque">Crear cuenta</button>
-        </form>
-      </section>
-    </div>);
-}
 
 export default function Shell({ children }) {
   const [s, set] = useState({ cargando: true });
@@ -61,6 +27,7 @@ export default function Shell({ children }) {
   const [caja, setCaja] = useState(null);       // { id, nombre } de la caja que ocupa este equipo
   const [cajaLista, setCajaLista] = useState(false);
   const [menuAbierto, setMenuAbierto] = useState(false);
+  const [pideAdmin, setPideAdmin] = useState(false);
   const ruta = usePathname();
 
   useEffect(() => { setSesion(sesionDispositivo()); }, []);
@@ -75,7 +42,12 @@ export default function Shell({ children }) {
 
   const cargar = useCallback(async () => {
     const { data: { session } } = await db.auth.getSession();
-    if (!session) return set({});
+    if (!session) {
+      if (!EQUIPO_EMAIL) return set({ error: 'Falta configurar la cuenta de las cajas (NEXT_PUBLIC_EQUIPO_EMAIL).' });
+      const { error } = await db.auth.signInWithPassword({ email: EQUIPO_EMAIL, password: EQUIPO_PASS });
+      if (error) return set({ error: 'No se pudo conectar las cajas. Avisa al administrador.' });
+      return cargar();
+    }
     const yo = ok(await db.from('perfiles').select().eq('id', session.user.id).single());
     const [p, t, a] = await Promise.all([
       db.from('productos').select().order('nombre'),
@@ -123,36 +95,29 @@ export default function Shell({ children }) {
     await liberarCaja();
     guardarCaja(null); setCaja(null);
   }
-  async function entrar(e) {
-    e.preventDefault();
-    const nuevo = e.nativeEvent.submitter?.value === 'nuevo';
-    const cred = Object.fromEntries(new FormData(e.target));
-    try {
-      ok(await (nuevo ? db.auth.signUp(cred) : db.auth.signInWithPassword(cred)));
-      if (nuevo) alert('Cuenta creada. Revisa tu correo si te pide confirmación.');
-      cargar();
-    } catch { /* ok() ya mostró el error */ }
-  }
   const salir = async () => {
     await liberarCaja();
     guardarCaja(null); setCaja(null); setCajaLista(false);
     await db.auth.signOut();
-    set({});
+    setPideAdmin(false);
+    cargar();
   };
 
-  if (s.cargando) return <div className="cargando"><span className="spinner" /> Cargando…</div>;
-  if (!s.yo) return <Acceso onEntrar={entrar} />;
+  if (s.error) return (
+    <div className="acceso"><div className="card centro"><Icono n="alerta" size={44} /><h2>Equipo sin conectar</h2><p className="suave">{s.error}</p></div></div>);
+  if (!s.yo) return <div className="cargando"><span className="spinner" /> Conectando…</div>;
+  if (pideAdmin) return <AdminAcceso onVolver={() => setPideAdmin(false)} onListo={() => { setPideAdmin(false); setCajaLista(false); cargar(); }} />;
   if (!s.yo.activo) return (
     <div className="acceso">
       <div className="card centro">
         <Icono n="alerta" size={44} />
         <h2>Cuenta pendiente</h2>
         <p className="suave">Tu cuenta está pendiente de activación por el administrador.</p>
-        <button onClick={salir}>Salir</button>
+        <button onClick={salir}>Volver</button>
       </div>
     </div>);
   if (!cajaLista) return <div className="cargando"><span className="spinner" /> Preparando caja…</div>;
-  if (!caja) return <CajaPicker sesion={sesion} operador={operador} onElegir={c => { guardarCaja(c); setCaja(c); }} onSalir={salir} />;
+  if (!caja) return <CajaPicker sesion={sesion} operador={operador} onElegir={c => { guardarCaja(c); setCaja(c); }} onAdmin={() => setPideAdmin(true)} />;
 
   const nombre = s.ajustes.nombre_negocio || NOMBRE_DEFECTO;
   const menu = [['/', 'Registrar', 'codigo'], ['/reportes', 'Reportes', 'grafico']];
