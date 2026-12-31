@@ -12,10 +12,10 @@ export async function POST(req) {
   const { data: yo } = await admin.from('perfiles').select('rol,activo').eq('id', user.id).single();
   if (yo?.rol !== 'admin' || !yo.activo) return error('No autorizado', 403);
 
-  const { email, password } = await req.json();
+  const { email, password, rol } = await req.json();
   const { data, error: e } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
   if (e) return error(e.message, 400);
-  const { error: e2 } = await admin.from('perfiles').update({ activo: true }).eq('id', data.user.id);
+  const { error: e2 } = await admin.from('perfiles').update({ activo: true, rol: rol === 'admin' ? 'admin' : 'cajero' }).eq('id', data.user.id);
   if (e2) return error(e2.message, 500);
   return Response.json({ ok: true });
 }

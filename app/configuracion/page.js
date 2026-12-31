@@ -5,11 +5,12 @@ import { Icono } from '../../components/Iconos';
 import { db, ok } from '../../lib/supabase';
 import { dia } from '../../lib/utils';
 import { BASE, NOMBRES_ACCION, PRESETS, aplicarTema } from '../../lib/tema';
+import { Tarifas } from './Tarifas';
 
 // Tablas con formularios genéricos: columna, etiqueta, tipo
 const T = {
   Cajas: { icono: 'pantalla', tabla: 'cajas', cols: [['nombre', 'Nombre de la caja']] },
-  'Tarifas por monto': { icono: 'monedas', tabla: 'tarifas', crear: true, borrar: true, cols: [['producto_id', 'Producto', 'p'], ['desde', 'Desde $', 'n'], ['hasta', 'Hasta $ (vacío: sin límite)', 'n'], ['valor', 'Adicional fijo $', 'n'], ['porcentaje', 'Más %', 'n']] },
+  'Tarifas por monto': { icono: 'monedas', tabla: 'tarifas', editor: true, crear: true, borrar: true, cols: [['producto_id', 'Producto', 'p'], ['desde', 'Desde $', 'n'], ['hasta', 'Hasta $ (vacío: sin límite)', 'n'], ['valor', 'Adicional fijo $', 'n'], ['porcentaje', 'Más %', 'n']] },
   Productos: { icono: 'lista', tabla: 'productos', crear: true, borrar: true, cols: [['nombre', 'Nombre'], ['categoria', 'Categoría'], ['codigo_barras', 'Código de empresa (GS1)'], ['activo', 'Activo', 'b']] },
   Usuarios: { icono: 'usuario', tabla: 'perfiles', cols: [['nombre', 'Nombre'], ['rol', 'Rol', 'r'], ['activo', 'Activo', 'b']] },
   Operaciones: { icono: 'recibo', tabla: 'transacciones', borrar: true, cols: [['monto', 'Monto', 'n'], ['adicional', 'Adicional', 'n'], ['referencia', 'Referencia'], ['nota', 'Nota'], ['anulada', 'Anulada', 'b']] },
@@ -280,13 +281,15 @@ export default function Configuracion() {
         {sel === 'Negocio' && <Negocio />}
         {sel === 'Operación' && <Operacion />}
         {sel === 'Copia de seguridad' && <Respaldo />}
-        {tabla && (
+        {sel === 'Tarifas por monto' && <Tarifas productos={productos} cargar={cargar} />}
+        {tabla && !G.editor && (
           <section className="card">
             {crear && <><h3>Agregar</h3>{fila({ desde: 0, valor: 0, porcentaje: 0, categoria: 'Recaudo' })}<hr /></>}
             {tabla === 'perfiles' && <form className="fila fila-reg" onSubmit={crearUsuario}>
               <label>Correo<input name="email" type="email" required /></label>
               <label>Contraseña<input name="password" type="password" minLength={8} required /></label>
-              <button className="p">Crear cajero</button></form>}
+              <label>Tipo de usuario<select name="rol" defaultValue="cajero"><option value="cajero">Cajero</option><option value="admin">Administrador</option></select></label>
+              <button className="p">Crear usuario</button></form>}
             {datos.sel === sel && datos.filas.filter(d => !(tabla === 'perfiles' && d.id === yo.id)).map(d => fila(d, d[pk]))}
           </section>)}
       </div>
