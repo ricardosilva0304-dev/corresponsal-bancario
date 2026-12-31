@@ -1,16 +1,19 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../components/Shell';
+import { Icono, iconoProducto } from '../components/Iconos';
+import { FechaHora } from '../components/FechaHora';
 import { db, ok } from '../lib/supabase';
-import { calcular, hora, inicioHoy, leerCodigo, pesos, pitido, dia } from '../lib/utils';
+import { textoSobre } from '../lib/tema';
+import { calcular, hora, inicioHoy, leerCodigo, pesos, pitido } from '../lib/utils';
 
 export default function Registrar() {
-  const { yo, productos, tarifas, ajustes, cargar } = useApp();
+  const { yo, productos, tarifas, ajustes, tema, cargar } = useApp();
   const activos = productos.filter(p => p.activo);
   const predeterminado = activos.some(p => String(p.id) === ajustes.producto_predeterminado) ? ajustes.producto_predeterminado : '';
   const vacio = () => ({ producto_id: predeterminado, monto: '', referencia: '', codigo: '', vence: '' });
   const [f, setF] = useState(vacio);
-  const [clave, setClave] = useState('');           // código leído que aún no está asociado a un producto
+  const [clave, setClave] = useState('');
   const [aviso, setAviso] = useState({ tipo: '', texto: '' });
   const [ocupado, setOcupado] = useState(false);
   const [hoy, setHoy] = useState([]);
@@ -31,6 +34,17 @@ export default function Registrar() {
   const vigentes = hoy.filter(x => !x.anulada);
   const suma = k => vigentes.reduce((a, x) => a + Number(x[k] || 0), 0);
   const totMonto = suma('monto'), totAdic = suma('adicional'), totCobrado = totMonto + totAdic;
+  const porProducto = Object.values(vigentes.reduce((m, x) => {
+    (m[x.producto] ??= { nombre: x.producto, n: 0, monto: 0, adic: 0 });
+    m[x.producto].n++; m[x.producto].monto += +x.monto; m[x.producto].adic += +x.adicional;
+    return m;
+  }, {}));
+
+  function elegirProducto(p) {
+    setF(v => ({ ...v, producto_id: p.id }));
+    setAviso({ tipo: 'ok', texto: `${p.nombre} seleccionado. Escanea el recibo o escribe el valor.` });
+    scan.current?.focus();
+  }
 
   function escanear(e) {
     if (e.key !== 'Enter') return;
@@ -83,54 +97,114 @@ export default function Registrar() {
     catch { /* ok() ya mostró el error */ }
   }
 
+  const bienvenida = yo.nombre ? `Bienvenido, ${yo.nombre}` : 'Bienvenido';
   return (<>
-    <section className="resumen">
-      <div className="tarjeta"><span>Operaciones hoy</span><b>{vigentes.length}</b></div>
-      <div className="tarjeta"><span>Valor de recibos</span><b>{pesos(totMonto)}</b></div>
-      <div className="tarjeta"><span>Adicionales</span><b>{pesos(totAdic)}</b></div>
-      <div className="tarjeta destacada"><span>Total cobrado</span><b>{pesos(totCobrado)}</b></div>
+    <section className="hero">
+      <div>
+        <h1>{bienvenida}</h1>
+        <p>{ajustes.mensaje || 'Realiza tus operaciones de forma segura y confiable.'}</p>
+      </div>
+      <FechaHora />
     </section>
 
-    {ajustes.mensaje && <p className="aviso-info">{ajustes.mensaje}</p>}
+    <section className="acciones" aria-label="Operaciones">
+      {activos.map((p, i) => {
+        const c = tema.acciones[i % tema.acciones.length];
+        return (
+          <button key={p.id} type="button" className={`accion ${String(f.producto_id) === String(p.id) ? 'activa' : ''}`}
+            style={{ '--c': c, '--ct': textoSobre(c) }} onClick={() => elegirProducto(p)}>
+            <Icono n={iconoProducto(p.nombre)} size={36} sw={2.2} />
+            <span>{p.nombre}</span>
+          </button>);
+      })}
+      {!activos.length && <p className="suave">No hay productos activos. Agrégalos en Configuración.</p>}
+    </section>
 
-    <form className="card" onSubmit={guardar}>
-      <input ref={scan} className="scan" autoFocus placeholder="Escanea el código de barras y presiona Enter" onKeyDown={escanear} />
-      <p className={`estado ${aviso.tipo}`} aria-live="polite">{aviso.texto || '\u00a0'}</p>
-      <div className="fila">
-        <label>Producto
-          <select value={f.producto_id} onChange={e => setF({ ...f, producto_id: e.target.value })}>
-            <option value="">Elige…</option>
-            {activos.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-          </select></label>
-        <label>Valor del recibo
-          <input type="number" min="0" step="any" value={f.monto} onChange={e => setF({ ...f, monto: e.target.value })} /></label>
-        <label>Referencia
-          <input value={f.referencia} onChange={e => setF({ ...f, referencia: e.target.value })} /></label>
+    <section className="kpis">
+      <div className="kpi" style={{ '--c': 'var(--primario)' }}>
+        <span className="kpi-ico"><Icono n="lista" size={24} /></span>
+        <div><small>Operaciones hoy</small><b>{vigentes.length}</b></div>
       </div>
-      <div className="desglose">
-        {extra === undefined && <span className="suave">Elige el producto y escribe el valor para ver el total</span>}
-        {extra === null && <span className="error">No hay tarifa configurada para ese valor</span>}
-        {typeof extra === 'number' && <>
-          <span>Recibo <b>{pesos(monto)}</b></span>
-          <span>Adicional corresponsal <b>{pesos(extra)}</b></span>
-          <span className="gran">Total a cobrar <b>{pesos(total)}</b></span>
-        </>}
+      <div className="kpi" style={{ '--c': 'var(--acc4)' }}>
+        <span className="kpi-ico"><Icono n="billetera" size={24} /></span>
+        <div><small>Valor de recibos</small><b>{pesos(totMonto)}</b></div>
       </div>
-      <div className="fila">
-        <button className="p grande" disabled={ocupado}>Registrar operación</button>
-        {yo.rol === 'admin' && clave && producto && (
-          <button type="button" onClick={asociar}>Guardar código {clave} en {producto.nombre}</button>)}
-        <button type="button" onClick={() => { setF(vacio()); setClave(''); setAviso({ tipo: '', texto: '' }); scan.current?.focus(); }}>Limpiar</button>
+      <div className="kpi" style={{ '--c': 'var(--exito)' }}>
+        <span className="kpi-ico"><Icono n="monedas" size={24} /></span>
+        <div><small>Adicionales</small><b>{pesos(totAdic)}</b></div>
       </div>
-    </form>
+      <div className="kpi destacado">
+        <span className="kpi-ico"><Icono n="calculadora" size={24} /></span>
+        <div><small>Total cobrado</small><b>{pesos(totCobrado)}</b></div>
+      </div>
+    </section>
 
-    <section className="card">
-      <div className="cabecera-tabla">
-        <h2>Servicios de hoy</h2>
-        <span className="suave">{dia(Date.now())} · hora de Colombia</span>
-      </div>
+    <section className="dos">
+      <form className="panel" onSubmit={guardar}>
+        <header className="panel-head"><Icono n="codigo" size={20} /> Registrar operación</header>
+        <div className="panel-body">
+          <div className="escaner">
+            <Icono n="codigo" size={26} />
+            <input ref={scan} autoFocus placeholder="Escanea el código de barras"
+              aria-label="Código de barras" onKeyDown={escanear} />
+          </div>
+          <p className={`estado ${aviso.tipo}`} aria-live="polite">{aviso.texto || '\u00a0'}</p>
+
+          <div className="rejilla">
+            <label>Producto
+              <select value={f.producto_id} onChange={e => setF({ ...f, producto_id: e.target.value })}>
+                <option value="">Elige…</option>
+                {activos.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+              </select></label>
+            <label>Valor del recibo
+              <input type="number" min="0" step="any" inputMode="numeric" value={f.monto} onChange={e => setF({ ...f, monto: e.target.value })} /></label>
+            <label>Referencia
+              <input value={f.referencia} onChange={e => setF({ ...f, referencia: e.target.value })} /></label>
+          </div>
+
+          <div className="desglose">
+            {extra === undefined && <p className="suave">Elige el producto y escribe el valor para ver el total.</p>}
+            {extra === null && <p className="error">No hay tarifa configurada para ese valor.</p>}
+            {typeof extra === 'number' && <>
+              <div><small>Recibo</small><b>{pesos(monto)}</b></div>
+              <div><small>Adicional</small><b>{pesos(extra)}</b></div>
+              <div className="gran"><small>Total a cobrar</small><b>{pesos(total)}</b></div>
+            </>}
+          </div>
+
+          <div className="acciones-form">
+            <button className="p grande" disabled={ocupado}><Icono n="check" size={20} sw={2.6} /> Registrar operación</button>
+            {yo.rol === 'admin' && clave && producto && (
+              <button type="button" className="s" onClick={asociar}>Guardar código {clave} en {producto.nombre}</button>)}
+            <button type="button" className="s" onClick={() => { setF(vacio()); setClave(''); setAviso({ tipo: '', texto: '' }); scan.current?.focus(); }}>Limpiar</button>
+          </div>
+        </div>
+      </form>
+
+      <aside className="panel">
+        <header className="panel-head"><Icono n="calculadora" size={20} /> Resumen de caja hoy</header>
+        <div className="panel-body">
+          {porProducto.length ? porProducto.map(g => (
+            <div className="linea-resumen" key={g.nombre}>
+              <div><b>{g.nombre}</b><small>{g.n} {g.n === 1 ? 'operación' : 'operaciones'}</small></div>
+              <span>{pesos(g.monto + g.adic)}</span>
+            </div>)) : <p className="suave">Aún no hay operaciones hoy.</p>}
+          <div className="totales-caja">
+            <div><span>Valor de recibos</span><b>{pesos(totMonto)}</b></div>
+            <div><span>Adicionales</span><b className="exito-t">{pesos(totAdic)}</b></div>
+            <div className="gran"><span>Total cobrado</span><b>{pesos(totCobrado)}</b></div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <section className="panel">
+      <header className="panel-head">
+        <Icono n="lista" size={20} /> Últimas transacciones
+        <span className="cuenta">{vigentes.length} válidas{hoy.length > limite ? ` · mostrando ${limite} de ${hoy.length}` : ''}</span>
+      </header>
       <div className="tabla-wrap">
-        <table>
+        <table className="tabla-resp">
           <thead><tr>
             <th>Hora</th><th>Producto</th><th>Referencia</th>
             <th className="num">Recibo</th><th className="num">Adicional</th><th className="num">Total</th>
@@ -139,21 +213,21 @@ export default function Registrar() {
           <tbody>
             {hoy.slice(0, limite).map(x => (
               <tr key={x.id} className={x.anulada ? 'anulada' : ''}>
-                <td>{hora(x.fecha)}</td>
-                <td>{x.producto}</td>
-                <td>{x.referencia || '—'}</td>
-                <td className="num">{pesos(x.monto)}</td>
-                <td className="num">{pesos(x.adicional)}</td>
-                <td className="num"><b>{pesos(+x.monto + +x.adicional)}</b></td>
-                <td>{x.perfiles?.nombre || '—'}</td>
-                <td>{x.anulada ? <span className="chip peligro">Anulada</span> : <span className="chip exito">Válida</span>}</td>
-                {yo.rol === 'admin' && <td>{!x.anulada && <button className="peligro-btn" onClick={() => anular(x.id)}>Anular</button>}</td>}
+                <td data-label="Hora">{hora(x.fecha)}</td>
+                <td data-label="Producto"><span className="chip-prod"><Icono n={iconoProducto(x.producto)} size={16} /> {x.producto}</span></td>
+                <td data-label="Referencia">{x.referencia || '—'}</td>
+                <td data-label="Recibo" className="num">{pesos(x.monto)}</td>
+                <td data-label="Adicional" className="num">{pesos(x.adicional)}</td>
+                <td data-label="Total" className="num"><b>{pesos(+x.monto + +x.adicional)}</b></td>
+                <td data-label="Cajero">{x.perfiles?.nombre || '—'}</td>
+                <td data-label="Estado">{x.anulada
+                  ? <span className="chip peligro">Anulada</span>
+                  : <span className="chip exito">Válida</span>}</td>
+                {yo.rol === 'admin' && <td data-label="">{!x.anulada && <button className="peligro-btn" onClick={() => anular(x.id)}>Anular</button>}</td>}
               </tr>))}
           </tbody>
           <tfoot><tr>
-            <th colSpan={3}>
-              Total del día ({vigentes.length} válidas{hoy.length > limite ? `, mostrando ${limite} de ${hoy.length}` : ''})
-            </th>
+            <th colSpan={3}>Total del día</th>
             <th className="num">{pesos(totMonto)}</th>
             <th className="num">{pesos(totAdic)}</th>
             <th className="num">{pesos(totCobrado)}</th>
@@ -161,7 +235,7 @@ export default function Registrar() {
           </tr></tfoot>
         </table>
       </div>
-      {!hoy.length && <p className="suave">Aún no hay servicios registrados hoy.</p>}
+      {!hoy.length && <p className="suave vacio">Aún no hay servicios registrados hoy.</p>}
     </section>
   </>);
 }

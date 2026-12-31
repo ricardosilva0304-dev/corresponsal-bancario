@@ -4,10 +4,48 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { db, ok } from '../lib/supabase';
 import { aplicarTema, combinar } from '../lib/tema';
+import { Icono } from './Iconos';
 
 const Ctx = createContext({});
 export const useApp = () => useContext(Ctx);
-const CACHE = 'corresponsal-tema'; // solo para pintar el color antes de cargar (por dispositivo)
+const CACHE = 'corresponsal-tema'; // solo para pintar los colores antes de cargar (por dispositivo)
+
+function Acceso({ onEntrar }) {
+  const [ver, setVer] = useState(false);
+  return (
+    <div className="acceso">
+      <section className="acceso-marca">
+        <div className="acceso-marca-in">
+          <div className="logo-grande"><Icono n="banco" size={40} sw={1.8} /></div>
+          <h1>Corresponsal<br />Bancario</h1>
+          <p>Realiza tus operaciones de forma segura y confiable.</p>
+          <ul>
+            <li><Icono n="codigo" size={18} /> Lectura automática de códigos de barras</li>
+            <li><Icono n="monedas" size={18} /> Adicionales y totales al instante</li>
+            <li><Icono n="candado" size={18} /> Acceso protegido por usuario</li>
+          </ul>
+        </div>
+        <span className="burbuja b1" /><span className="burbuja b2" />
+      </section>
+      <section className="acceso-form">
+        <form className="login-card" onSubmit={onEntrar}>
+          <h2>Iniciar sesión</h2>
+          <p className="suave">Ingresa con tu correo y contraseña.</p>
+          <label className="campo">Correo
+            <span className="entrada"><Icono n="sobre" size={20} />
+              <input name="email" type="email" required autoComplete="email" placeholder="tu@correo.com" /></span>
+          </label>
+          <label className="campo">Contraseña
+            <span className="entrada"><Icono n="candado" size={20} />
+              <input name="password" type={ver ? 'text' : 'password'} minLength={8} required autoComplete="current-password" placeholder="Mínimo 8 caracteres" />
+              <button type="button" className="ver" onClick={() => setVer(v => !v)}>{ver ? 'Ocultar' : 'Ver'}</button></span>
+          </label>
+          <button className="p bloque">Entrar</button>
+          <button value="nuevo" className="s bloque">Crear cuenta</button>
+        </form>
+      </section>
+    </div>);
+}
 
 export default function Shell({ children }) {
   const [s, set] = useState({ cargando: true });
@@ -36,51 +74,60 @@ export default function Shell({ children }) {
 
   async function entrar(e) {
     e.preventDefault();
-    const nuevo = e.nativeEvent.submitter.value === 'nuevo';
+    const nuevo = e.nativeEvent.submitter?.value === 'nuevo';
     const cred = Object.fromEntries(new FormData(e.target));
-    ok(await (nuevo ? db.auth.signUp(cred) : db.auth.signInWithPassword(cred)));
-    if (nuevo) alert('Cuenta creada. Revisa tu correo si te pide confirmación.');
-    cargar();
+    try {
+      ok(await (nuevo ? db.auth.signUp(cred) : db.auth.signInWithPassword(cred)));
+      if (nuevo) alert('Cuenta creada. Revisa tu correo si te pide confirmación.');
+      cargar();
+    } catch { /* ok() ya mostró el error */ }
   }
   const salir = async () => { await db.auth.signOut(); set({}); };
 
-  if (s.cargando) return <main className="acceso"><p className="suave">Cargando…</p></main>;
-  if (!s.yo) return (
-    <main className="acceso">
-      <form className="card" onSubmit={entrar}>
-        <h2>Iniciar sesión</h2>
-        <label>Correo<input name="email" type="email" required /></label>
-        <label>Contraseña<input name="password" type="password" minLength={8} required /></label>
-        <div className="fila"><button className="p">Entrar</button><button value="nuevo">Crear cuenta</button></div>
-      </form>
-    </main>);
+  if (s.cargando) return <div className="cargando"><span className="spinner" /> Cargando…</div>;
+  if (!s.yo) return <Acceso onEntrar={entrar} />;
   if (!s.yo.activo) return (
-    <main className="acceso">
-      <div className="card"><p>Tu cuenta está pendiente de activación.</p><button onClick={salir}>Salir</button></div>
-    </main>);
+    <div className="acceso">
+      <div className="card centro">
+        <Icono n="alerta" size={44} />
+        <h2>Cuenta pendiente</h2>
+        <p className="suave">Tu cuenta está pendiente de activación por el administrador.</p>
+        <button onClick={salir}>Salir</button>
+      </div>
+    </div>);
 
-  const menu = [['/', 'Registrar'], ['/reportes', 'Reportes']];
-  if (s.yo.rol === 'admin') menu.push(['/configuracion', 'Configuración']);
+  const menu = [['/', 'Registrar', 'codigo'], ['/reportes', 'Reportes', 'grafico']];
+  if (s.yo.rol === 'admin') menu.push(['/configuracion', 'Configuración', 'ajustes']);
+  const rolTxt = s.yo.rol === 'admin' ? 'Administrador' : 'Cajero';
   return (
     <Ctx.Provider value={{ ...s, tema, cargar }}>
       <header className="barra">
         <div className="barra-in">
           <div className="marca">
-            {tema.mostrar_logo && tema.logo && <img src={tema.logo} alt="" />}
+            <span className="marca-ico">
+              {tema.mostrar_logo && tema.logo ? <img src={tema.logo} alt="" /> : <Icono n="banco" size={24} sw={2.2} />}
+            </span>
             <div>
-              <strong>{s.ajustes.nombre_negocio || 'Corresponsal'}</strong>
-              {s.ajustes.subtitulo && <small>{s.ajustes.subtitulo}</small>}
+              <strong>{s.ajustes.nombre_negocio || 'Corresponsal Bancario'}</strong>
+              <small>{s.ajustes.subtitulo || 'Punto de servicio'}</small>
             </div>
           </div>
-          <div className="usuario">
-            <div><strong>{s.yo.nombre || s.yo.email}</strong><small>{s.yo.rol === 'admin' ? 'Administrador' : 'Cajero'}</small></div>
-            <button onClick={salir}>Salir</button>
+          <div className="barra-der">
+            <div className="pildora">
+              <Icono n="usuario" size={18} />
+              <span>Usuario: <b>{s.yo.nombre || s.yo.email}</b></span>
+              <em>{rolTxt}</em>
+            </div>
+            <button className="btn-salir" onClick={salir}><Icono n="salir" size={18} /> Cerrar sesión</button>
           </div>
         </div>
       </header>
-      <main>
-        <nav className="menu">
-          {menu.map(([h, n]) => <Link key={h} href={h} className={ruta === h ? 'activo' : ''}>{n}</Link>)}
+      <main className="contenido">
+        <nav className="menu" aria-label="Principal">
+          {menu.map(([h, n, ic]) => (
+            <Link key={h} href={h} className={ruta === h ? 'activo' : ''}>
+              <Icono n={ic} size={18} /> {n}
+            </Link>))}
         </nav>
         {children}
       </main>
