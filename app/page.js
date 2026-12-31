@@ -27,6 +27,10 @@ export default function Registrar() {
   const monto = f.monto === '' ? NaN : Number(f.monto);
   const extra = producto && !Number.isNaN(monto) && monto > 0 ? calcular(tarifas, producto.id, monto) : undefined;
   const total = typeof extra === 'number' ? monto + extra : null;
+  const franja = producto && monto > 0
+    ? tarifas.find(t => t.producto_id === producto.id && monto >= Number(t.desde) && (t.hasta == null || monto <= Number(t.hasta))) : null;
+  const fijo = franja ? Number(franja.valor) : 0;
+  const porc = franja ? Number(franja.porcentaje) : 0;
   const recibido = f.recibido === '' ? NaN : Number(f.recibido);
   const vuelta = total !== null && !Number.isNaN(recibido) ? recibido - total : null;
 
@@ -168,20 +172,36 @@ export default function Registrar() {
       <aside className="panel">
         <header className="panel-head"><Icono n="calculadora" size={20} /> Resumen de la operación</header>
         <div className="panel-body">
-          {!producto && <p className="suave">Escanea el recibo o busca el servicio. Aquí verás el total y las vueltas del cliente.</p>}
+          {!producto && <p className="suave">Escanea el recibo o busca el servicio. Aquí verás el detalle, el total y las vueltas del cliente.</p>}
           {producto && (
             <>
               <div className="resumen-op-servicio"><Icono n={iconoProducto(producto.nombre)} size={20} /> {producto.nombre}</div>
+              <p className="resumen-cat">{producto.categoria || 'Servicio'}{f.vence ? ` · vence ${f.vence}` : ''}</p>
+
               {extra === undefined && <p className="suave">Escribe el valor para ver el adicional y el total.</p>}
               {extra === null && <p className="error">No hay tarifa configurada para ese valor.</p>}
+
               {typeof extra === 'number' && (
-                <div className="totales-caja">
-                  <div><span>Valor</span><b>{pesos(monto)}</b></div>
-                  <div><span>Adicional</span><b className="exito-t">{pesos(extra)}</b></div>
-                  <div className="gran"><span>Total a cobrar</span><b>{pesos(total)}</b></div>
+                <>
+                  <div className="detalle-lista">
+                    <div><span>Valor {etiquetaMonto === 'Monto' ? 'del monto' : 'del recibo'}</span><b>{pesos(monto)}</b></div>
+                    <div><span>Adicional fijo</span><b>{pesos(fijo)}</b></div>
+                    {porc > 0 && (
+                      <div><span>Adicional {porc}% del valor</span><b>{pesos(extra - fijo)}</b></div>)}
+                    <div className="sub"><span>Total adicional</span><b className="exito-t">{pesos(extra)}</b></div>
+                  </div>
+                  {franja && <p className="resumen-franja">Tarifa aplicada: {franja.hasta == null
+                    ? `desde ${pesos(franja.desde)} en adelante`
+                    : `de ${pesos(franja.desde)} a ${pesos(franja.hasta)}`}</p>}
+
+                  <div className="total-op"><span>Total a cobrar</span><b>{pesos(total)}</b></div>
+
                   {!Number.isNaN(recibido) && (
-                    <div><span>Recibido</span><b>{pesos(recibido)}</b></div>)}
-                </div>)}
+                    <div className="detalle-lista">
+                      <div><span>Recibido en efectivo</span><b>{pesos(recibido)}</b></div>
+                    </div>)}
+                </>)}
+
               {vuelta !== null && vuelta >= 0 && (
                 <div className="vueltas"><div><small>Vueltas para el cliente</small><b>{pesos(vuelta)}</b></div></div>)}
               {vuelta !== null && vuelta < 0 && (

@@ -395,3 +395,14 @@ input[type=range]{width:100%;padding:0;accent-color:var(--primario);min-height:0
 /* Registrar ocupa todo el ancho de la pantalla en PC */
 main.contenido:has(.registrar-completo){max-width:none}
 .resumen-op-servicio{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.1em;color:var(--primario);margin-bottom:14px}
+.resumen-cat{margin:-8px 0 14px;color:var(--suave);font-size:.9em;font-weight:600}
+.detalle-lista{display:grid;gap:0;border:1px solid var(--borde);border-radius:var(--radio);overflow:hidden;margin-bottom:12px}
+.detalle-lista > div{display:flex;justify-content:space-between;gap:12px;padding:11px 14px;border-bottom:1px solid var(--borde);background:var(--fondo)}
+.detalle-lista > div:last-child{border-bottom:0}
+.detalle-lista span{color:var(--suave);font-weight:600}
+.detalle-lista b{font-variant-numeric:tabular-nums}
+.detalle-lista .sub{background:var(--superficie);font-weight:700}
+.resumen-franja{margin:-4px 0 14px;color:var(--suave);font-size:.86em}
+.total-op{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:16px 16px;border-radius:var(--radio);background:color-mix(in srgb,var(--primario) 9%,var(--superficie));border:1px solid color-mix(in srgb,var(--primario) 35%,transparent);margin-bottom:12px}
+.total-op span{font-weight:800;color:var(--texto)}
+.total-op b{font-size:1.7em;color:var(--primario);font-variant-numeric:tabular-nums}
