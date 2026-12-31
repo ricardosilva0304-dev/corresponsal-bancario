@@ -8,6 +8,7 @@ import { BASE, NOMBRES_ACCION, PRESETS, aplicarTema } from '../../lib/tema';
 
 // Tablas con formularios genéricos: columna, etiqueta, tipo
 const T = {
+  Cajas: { icono: 'pantalla', tabla: 'cajas', cols: [['nombre', 'Nombre de la caja']] },
   'Tarifas por monto': { icono: 'monedas', tabla: 'tarifas', crear: true, borrar: true, cols: [['producto_id', 'Producto', 'p'], ['desde', 'Desde $', 'n'], ['hasta', 'Hasta $ (vacío: sin límite)', 'n'], ['valor', 'Adicional fijo $', 'n'], ['porcentaje', 'Más %', 'n']] },
   Productos: { icono: 'lista', tabla: 'productos', crear: true, borrar: true, cols: [['nombre', 'Nombre'], ['categoria', 'Categoría'], ['codigo_barras', 'Código de empresa (GS1)'], ['activo', 'Activo', 'b']] },
   Usuarios: { icono: 'usuario', tabla: 'perfiles', cols: [['nombre', 'Nombre'], ['rol', 'Rol', 'r'], ['activo', 'Activo', 'b']] },

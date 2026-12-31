@@ -8,7 +8,7 @@ import { textoSobre } from '../lib/tema';
 import { calcular, hora, inicioHoy, leerCodigo, pesos, pitido } from '../lib/utils';
 
 export default function Registrar() {
-  const { yo, productos, tarifas, ajustes, tema, cargar } = useApp();
+  const { yo, productos, tarifas, ajustes, tema, cargar, caja } = useApp();
   const activos = productos.filter(p => p.activo);
   const predeterminado = activos.some(p => String(p.id) === ajustes.producto_predeterminado) ? ajustes.producto_predeterminado : '';
   const vacio = () => ({ producto_id: predeterminado, monto: '', referencia: '', codigo: '', vence: '' });
@@ -25,11 +25,18 @@ export default function Registrar() {
   const extra = producto && !Number.isNaN(monto) ? calcular(tarifas, producto.id, monto) : undefined;
   const total = typeof extra === 'number' ? monto + extra : null;
 
+  // Solo las operaciones de ESTA caja; se actualiza en tiempo real
   const cargarHoy = useCallback(async () => {
     setHoy(ok(await db.from('transacciones').select('*, perfiles(nombre)')
-      .gte('fecha', inicioHoy()).order('fecha', { ascending: false }).limit(1000)));
-  }, []);
+      .eq('caja_id', caja.id).gte('fecha', inicioHoy()).order('fecha', { ascending: false }).limit(1000)));
+  }, [caja.id]);
   useEffect(() => { cargarHoy(); }, [cargarHoy]);
+  useEffect(() => {
+    const canal = db.channel(`caja-${caja.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'transacciones', filter: `caja_id=eq.${caja.id}` }, () => cargarHoy())
+      .subscribe();
+    return () => { db.removeChannel(canal); };
+  }, [caja.id, cargarHoy]);
 
   const vigentes = hoy.filter(x => !x.anulada);
   const suma = k => vigentes.reduce((a, x) => a + Number(x[k] || 0), 0);
@@ -71,7 +78,7 @@ export default function Registrar() {
     setOcupado(true);
     try {
       const r = ok(await db.from('transacciones').insert({
-        producto_id: producto.id, monto, referencia: f.referencia.trim() || null,
+        producto_id: producto.id, caja_id: caja.id, monto, referencia: f.referencia.trim() || null,
         codigo: f.codigo || null, nota: f.vence ? `Vence ${f.vence}` : null,
       }).select().single());
       if (ajustes.sonido === 'si') pitido();
@@ -104,7 +111,10 @@ export default function Registrar() {
         <h1>{bienvenida}</h1>
         <p>{ajustes.mensaje || 'Realiza tus operaciones de forma segura y confiable.'}</p>
       </div>
-      <FechaHora />
+      <div className="hero-der">
+        <span className="en-vivo"><i /> En vivo · {caja.nombre}</span>
+        <FechaHora />
+      </div>
     </section>
 
     <section className="acciones" aria-label="Operaciones">
@@ -182,7 +192,7 @@ export default function Registrar() {
       </form>
 
       <aside className="panel">
-        <header className="panel-head"><Icono n="calculadora" size={20} /> Resumen de caja hoy</header>
+        <header className="panel-head"><Icono n="calculadora" size={20} /> Resumen de {caja.nombre} hoy</header>
         <div className="panel-body">
           {porProducto.length ? porProducto.map(g => (
             <div className="linea-resumen" key={g.nombre}>
@@ -208,7 +218,7 @@ export default function Registrar() {
           <thead><tr>
             <th>Hora</th><th>Producto</th><th>Referencia</th>
             <th className="num">Recibo</th><th className="num">Adicional</th><th className="num">Total</th>
-            <th>Cajero</th><th>Estado</th>{yo.rol === 'admin' && <th></th>}
+            <th>Estado</th>{yo.rol === 'admin' && <th></th>}
           </tr></thead>
           <tbody>
             {hoy.slice(0, limite).map(x => (
@@ -219,7 +229,6 @@ export default function Registrar() {
                 <td data-label="Recibo" className="num">{pesos(x.monto)}</td>
                 <td data-label="Adicional" className="num">{pesos(x.adicional)}</td>
                 <td data-label="Total" className="num"><b>{pesos(+x.monto + +x.adicional)}</b></td>
-                <td data-label="Cajero">{x.perfiles?.nombre || '—'}</td>
                 <td data-label="Estado">{x.anulada
                   ? <span className="chip peligro">Anulada</span>
                   : <span className="chip exito">Válida</span>}</td>
@@ -231,7 +240,7 @@ export default function Registrar() {
             <th className="num">{pesos(totMonto)}</th>
             <th className="num">{pesos(totAdic)}</th>
             <th className="num">{pesos(totCobrado)}</th>
-            <th colSpan={yo.rol === 'admin' ? 3 : 2}></th>
+            <th colSpan={yo.rol === 'admin' ? 2 : 1}></th>
           </tr></tfoot>
         </table>
       </div>

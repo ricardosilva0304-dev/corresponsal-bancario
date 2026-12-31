@@ -4,13 +4,16 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { db, ok } from '../lib/supabase';
 import { aplicarTema, combinar } from '../lib/tema';
+import { cajaGuardada, guardarCaja, sesionDispositivo } from '../lib/caja';
 import { Icono } from './Iconos';
 import { RelojLateral } from './FechaHora';
+import { CajaPicker } from './Cajas';
 
 const Ctx = createContext({});
 export const useApp = () => useContext(Ctx);
 const CACHE = 'corresponsal-tema';
-const NOMBRE_DEFECTO = 'Multipagos'; // solo para pintar los colores antes de cargar (por dispositivo)
+const NOMBRE_DEFECTO = 'Multipagos';
+const LATIDO_MS = 20000; // cada 20 s el equipo confirma que sigue en su caja
 
 function Acceso({ onEntrar }) {
   const [ver, setVer] = useState(false);
@@ -32,7 +35,7 @@ function Acceso({ onEntrar }) {
       <section className="acceso-form">
         <form className="login-card" onSubmit={onEntrar}>
           <h2>Iniciar sesión</h2>
-          <p className="suave">Ingresa con tu correo y contraseña.</p>
+          <p className="suave">Solo se pide una vez en este equipo. Después eliges tu caja.</p>
           <label className="campo">Correo
             <span className="entrada"><Icono n="sobre" size={20} />
               <input name="email" type="email" required autoComplete="email" placeholder="tu@correo.com" /></span>
@@ -54,11 +57,14 @@ export default function Shell({ children }) {
   const [tema, setTema] = useState(() => {
     try { return combinar(localStorage.getItem(CACHE)); } catch { return combinar(''); }
   });
-  const ruta = usePathname();
+  const [sesion, setSesion] = useState('');
+  const [caja, setCaja] = useState(null);       // { id, nombre } de la caja que ocupa este equipo
+  const [cajaLista, setCajaLista] = useState(false);
   const [menuAbierto, setMenuAbierto] = useState(false);
+  const ruta = usePathname();
 
+  useEffect(() => { setSesion(sesionDispositivo()); }, []);
   useEffect(() => { aplicarTema(tema); }, [tema]);
-  // Al cambiar de página se cierra el menú móvil; Escape también lo cierra
   useEffect(() => { setMenuAbierto(false); }, [ruta]);
   useEffect(() => {
     const esc = e => { if (e.key === 'Escape') setMenuAbierto(false); };
@@ -83,6 +89,40 @@ export default function Shell({ children }) {
   }, []);
   useEffect(() => { cargar(); }, [cargar, ruta]);
 
+  const uid = s.yo?.id, activo = s.yo?.activo;
+  const operador = s.yo?.nombre || s.yo?.email || 'Cajero';
+
+  // Al abrir el equipo: si ya tenía una caja (y sigue siendo suya), vuelve a ella
+  useEffect(() => {
+    if (!uid || !activo || !sesion) return;
+    const g = cajaGuardada();
+    if (!g) return setCajaLista(true);
+    db.rpc('tomar_caja', { p_caja: g.id, p_sesion: sesion, p_operador: operador }).then(({ error }) => {
+      if (error) guardarCaja(null); else setCaja(g);
+      setCajaLista(true);
+    });
+  }, [uid, activo, sesion, operador]);
+
+  // Latido: mantiene la caja ocupada mientras el equipo esté abierto
+  useEffect(() => {
+    if (!caja || !sesion) return;
+    const t = setInterval(async () => {
+      const { error } = await db.rpc('latido_caja', { p_caja: caja.id, p_sesion: sesion });
+      if (error && /no est[aá] activa/.test(error.message)) {
+        guardarCaja(null); setCaja(null);
+        alert('Otro equipo tomó esta caja. Elige una caja de nuevo.');
+      }
+    }, LATIDO_MS);
+    return () => clearInterval(t);
+  }, [caja, sesion]);
+
+  async function liberarCaja() {
+    if (caja) { try { await db.rpc('liberar_caja', { p_caja: caja.id, p_sesion: sesion }); } catch { /* sin conexión */ } }
+  }
+  async function cambiarCaja() {
+    await liberarCaja();
+    guardarCaja(null); setCaja(null);
+  }
   async function entrar(e) {
     e.preventDefault();
     const nuevo = e.nativeEvent.submitter?.value === 'nuevo';
@@ -93,7 +133,12 @@ export default function Shell({ children }) {
       cargar();
     } catch { /* ok() ya mostró el error */ }
   }
-  const salir = async () => { await db.auth.signOut(); set({}); };
+  const salir = async () => {
+    await liberarCaja();
+    guardarCaja(null); setCaja(null); setCajaLista(false);
+    await db.auth.signOut();
+    set({});
+  };
 
   if (s.cargando) return <div className="cargando"><span className="spinner" /> Cargando…</div>;
   if (!s.yo) return <Acceso onEntrar={entrar} />;
@@ -106,13 +151,15 @@ export default function Shell({ children }) {
         <button onClick={salir}>Salir</button>
       </div>
     </div>);
+  if (!cajaLista) return <div className="cargando"><span className="spinner" /> Preparando caja…</div>;
+  if (!caja) return <CajaPicker sesion={sesion} operador={operador} onElegir={c => { guardarCaja(c); setCaja(c); }} onSalir={salir} />;
 
+  const nombre = s.ajustes.nombre_negocio || NOMBRE_DEFECTO;
   const menu = [['/', 'Registrar', 'codigo'], ['/reportes', 'Reportes', 'grafico']];
   if (s.yo.rol === 'admin') menu.push(['/configuracion', 'Configuración', 'ajustes']);
-  const nombre = s.ajustes.nombre_negocio || NOMBRE_DEFECTO;
   const rolTxt = s.yo.rol === 'admin' ? 'Administrador' : 'Cajero';
   return (
-    <Ctx.Provider value={{ ...s, tema, cargar }}>
+    <Ctx.Provider value={{ ...s, tema, cargar, caja, sesion }}>
       <div className="app">
         <aside className={`sidebar ${menuAbierto ? 'abierto' : ''}`} aria-label="Menú principal">
           <button className="cerrar-menu" onClick={() => setMenuAbierto(false)} aria-label="Cerrar menú"><Icono n="cerrar" size={20} /></button>
@@ -133,8 +180,9 @@ export default function Shell({ children }) {
           </nav>
           <div className="side-pie">
             <div className="side-usuario">
-              <strong>{s.yo.nombre || s.yo.email}</strong>
-              <small>{rolTxt}</small>
+              <span className="caja-chip"><i className="punto" /> {caja.nombre}</span>
+              <button className="cambiar-caja" onClick={cambiarCaja}>Cambiar de caja</button>
+              <small>{operador} · {rolTxt}</small>
             </div>
             <RelojLateral />
             <button className="side-salir" onClick={salir}><Icono n="salir" size={20} /> Salir</button>
@@ -145,6 +193,7 @@ export default function Shell({ children }) {
           <div className="topbar">
             <button className="hamb" onClick={() => setMenuAbierto(true)} aria-label="Abrir menú"><Icono n="menu" size={24} /></button>
             <strong>{nombre}</strong>
+            <span className="caja-chip mini"><i className="punto" /> {caja.nombre}</span>
           </div>
           <main className="contenido">{children}</main>
         </div>
