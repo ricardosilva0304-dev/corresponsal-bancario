@@ -31,17 +31,7 @@ export function CajaPicker({ sesion, operador, onElegir, onAdmin }) {
     onElegir({ id: c.id, nombre: c.nombre });
   }
 
-  async function habilitar() {
-    setTrabajando(true); setMsg('');
-    const { data, error } = await db.rpc('abrir_caja_nueva', { p_sesion: sesion, p_operador: operador });
-    if (error) { setTrabajando(false); return setMsg(error.message); }
-    const { data: fila } = await db.from('cajas').select('nombre').eq('id', data).single();
-    setTrabajando(false);
-    onElegir({ id: data, nombre: fila?.nombre ?? `Caja ${data}` });
-  }
-
   const lista = cajas ?? [];
-  const todasOcupadas = lista.length > 0 && lista.every(c => c.ocupada && !c.mia);
   return (
     <div className="picker">
       <section className="picker-card">
@@ -67,14 +57,6 @@ export function CajaPicker({ sesion, operador, onElegir, onAdmin }) {
               </div>);
           })}
         </div>
-
-        {todasOcupadas && (
-          <div className="habilitar">
-            <p>Todas las cajas están ocupadas.</p>
-            <button className="p bloque" disabled={trabajando} onClick={habilitar}>
-              <Icono n="check" size={18} sw={2.6} /> Habilitar una caja nueva
-            </button>
-          </div>)}
 
         {msg && <p className="estado error">{msg}</p>}
         <button className="s bloque salir-picker" onClick={onAdmin}><Icono n="candado" size={18} /> Entrar como administrador</button>
