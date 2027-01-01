@@ -201,6 +201,13 @@ export default function Registrar() {
 
   return (
     <div className="reg-pro">
+      <header className="reg-cabeza">
+        <div>
+          <span className="pill-vivo"><i /> EN VIVO · {caja.nombre}</span>
+          <h1>Registrar operación</h1>
+          <p>{(() => { const t = new Date().toLocaleDateString('es-CO', { timeZone: 'America/Bogota', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); return t.charAt(0).toUpperCase() + t.slice(1); })()}</p>
+        </div>
+      </header>
       <div className="reg-grid">
         <div className="reg-izq">
           <form className="tarjeta" onSubmit={agregar}>
@@ -222,9 +229,14 @@ export default function Registrar() {
                   </ul>)}
               </div>
 
-              <div className="pestanas" role="tablist">
-                {categorias.map(c => (
-                  <button key={c} type="button" role="tab" aria-selected={tab === c} className={tab === c ? 'on' : ''} onClick={() => setTab(c)}>{c === 'Todos' ? 'Servicios' : c}</button>))}
+              <div className="segmento" role="tablist">
+                {categorias.map(c => {
+                  const n = c === 'Todos' ? activos.length : activos.filter(p => (p.categoria || 'Otros') === c).length;
+                  return (
+                    <button key={c} type="button" role="tab" aria-selected={tab === c} className={tab === c ? 'on' : ''} onClick={() => setTab(c)}>
+                      {c === 'Todos' ? 'Todos' : c} <span>· {n}</span>
+                    </button>);
+                })}
               </div>
 
               <div className="mosaico">
@@ -285,7 +297,7 @@ export default function Registrar() {
                     {ultimas.map(x => (
                       <tr key={x.id} className={x.anulada ? 'anulada' : ''}>
                         <td data-label="Fecha y hora">{hora(x.fecha)}</td>
-                        <td data-label="Servicio">{x.producto}</td>
+                        <td data-label="Servicio"><span className="caja-srv"><Icono n={iconoProducto(x.producto)} size={16} /></span> {x.producto}</td>
                         <td data-label="Valor" className="num">{x.tipo === 'egreso' ? '−' : ''}{pesos(x.monto)}</td>
                         <td data-label="Adicional" className="num">{pesos(x.adicional)}</td>
                         <td data-label="Estado">{x.anulada ? <span className="chip peligro">Anulada</span> : <span className="chip exito">Exitoso</span>}</td>

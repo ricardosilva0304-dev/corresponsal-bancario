@@ -393,7 +393,7 @@ input[type=range]{width:100%;padding:0;accent-color:var(--primario);min-height:0
 }
 
 /* Registrar ocupa todo el ancho de la pantalla en PC */
-main.contenido:has(.registrar-completo){max-width:none}
+
 .resumen-op-servicio{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.1em;color:var(--primario);margin-bottom:14px}
 .resumen-cat{margin:-8px 0 14px;color:var(--suave);font-size:.9em;font-weight:600}
 .detalle-lista{display:grid;gap:0;border:1px solid var(--borde);border-radius:var(--radio);overflow:hidden;margin-bottom:12px}
@@ -507,4 +507,35 @@ main.contenido:has(.registrar-completo){max-width:none}
   .reg-pro .boton-continuar{margin-left:0;width:100%;justify-content:center}
   .reg-pro .mosaico{grid-template-columns:repeat(2,minmax(0,1fr))}
   .reg-pro .tabla-pro td:last-child{white-space:normal}
+}
+
+/* ---------- Registrar: ancho completo, fondo blanco, estilo panel moderno ---------- */
+.area:has(.reg-pro){background:#fff;min-height:100vh}
+main.contenido:has(.reg-pro){max-width:none;padding:0;background:#fff}
+.reg-pro{padding:28px 32px 40px;background:#fff;min-height:100vh;width:100%;box-sizing:border-box}
+.reg-pro .reg-grid{grid-template-columns:minmax(0,1fr) minmax(340px,420px)}
+.reg-cabeza{margin-bottom:22px}
+.reg-cabeza h1{margin:8px 0 4px;font-size:1.9em;font-weight:800;letter-spacing:-.01em;color:var(--texto)}
+.reg-cabeza p{margin:0;color:var(--suave)}
+.pill-vivo{display:inline-flex;align-items:center;gap:8px;font-size:.72em;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--primario)}
+.pill-vivo i{width:8px;height:8px;border-radius:50%;background:var(--primario);box-shadow:0 0 0 4px color-mix(in srgb,var(--primario) 18%,transparent)}
+.reg-pro .cab{background:#fff;color:var(--texto);border-bottom:1px solid var(--borde);padding:16px 20px}
+.reg-pro .cab svg{color:var(--primario)}
+.reg-pro .cuerpo{padding:20px}
+.segmento{display:flex;gap:4px;flex-wrap:wrap;padding:4px;border:1px solid var(--borde);border-radius:10px;background:#fff;margin-bottom:16px;width:max-content;max-width:100%}
+.segmento button{min-height:34px;padding:6px 14px;border-radius:7px;background:transparent;color:var(--suave);border:0;box-shadow:none;font-weight:600;font-size:.88em}
+.segmento button span{opacity:.75}
+.segmento button.on{background:#111827;color:#fff}
+.reg-pro .buscar-caja{background:#fff;border-radius:10px;min-height:52px}
+.reg-pro .mosaico{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.reg-pro .servicio{min-height:116px;border-radius:10px;background:#fff}
+.reg-pro .servicio svg{width:26px;height:26px}
+.reg-pro .tarjeta{border-radius:12px;box-shadow:none}
+.reg-pro .tabla-pro th{background:#fff;padding:13px 18px;font-size:.74em;color:#6b7280}
+.reg-pro .tabla-pro td{padding:14px 18px}
+.caja-srv{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:color-mix(in srgb,var(--primario) 10%,transparent);color:var(--primario);vertical-align:middle;margin-right:6px}
+.reg-pro .resumen-venta{border-radius:12px}
+@media (max-width:1100px){
+  .reg-pro{padding:20px 16px 32px}
+  .reg-pro .reg-grid{grid-template-columns:minmax(0,1fr)}
 }
