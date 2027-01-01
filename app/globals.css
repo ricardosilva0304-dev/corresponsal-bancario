@@ -422,3 +422,4 @@ main.contenido:has(.registrar-completo){max-width:none}
 .totales-movimiento > div span{color:var(--suave);font-weight:600}
 .totales-movimiento .total-op{margin-bottom:0}
 .cobrar{margin-top:4px}
+.neg{color:var(--peligro)!important}

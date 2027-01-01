@@ -6,6 +6,8 @@ import { db, ok } from '../lib/supabase';
 import { calcular, leerCodigo, pesos, pitido } from '../lib/utils';
 
 const BILLETES = [2000, 5000, 10000, 20000, 50000, 100000];
+// Un retiro saca dinero de la caja: resta del total
+const esRetiro = p => p && (/^retiro/i.test(p.nombre) || p.categoria === 'Retiros');
 const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 // Un lector de código de barras manda la lectura completa; una persona escribe texto
 const esCodigo = v => /\x1d/.test(v) || /^\](C1|I2)/.test(v) || /^\(\d{2,4}\)/.test(v) || /^\d{14,}$/.test(v);
@@ -35,11 +37,13 @@ export default function Registrar() {
   const porc = franja ? Number(franja.porcentaje) : 0;
 
   // Totales del movimiento completo
-  const totMonto = carrito.reduce((a, i) => a + i.monto, 0);
+  const pagos = carrito.filter(i => !i.retiro).reduce((a, i) => a + i.monto, 0);   // entra a caja
+  const retiros = carrito.filter(i => i.retiro).reduce((a, i) => a + i.monto, 0);   // sale de caja
   const totAdic = carrito.reduce((a, i) => a + i.adicional, 0);
-  const totCobrar = totMonto + totAdic;
+  const neto = pagos + totAdic - retiros;        // > 0: el cliente paga · < 0: se le entrega
+  const totCobrar = Math.abs(neto);
   const rec = recibido === '' ? NaN : Number(recibido);
-  const vuelta = carrito.length && !Number.isNaN(rec) ? rec - totCobrar : null;
+  const vuelta = carrito.length && neto > 0 && !Number.isNaN(rec) ? rec - neto : null;
 
   const sugerencias = busq.trim() && !esCodigo(busq.trim())
     ? activos.filter(p => norm(p.nombre).includes(norm(busq.trim()))).slice(0, 6) : [];
@@ -85,7 +89,7 @@ export default function Registrar() {
     if (extra === null) return setAviso({ tipo: 'error', texto: 'No hay tarifa configurada para ese valor.' });
     setCarrito(c => [...c, {
       k: Date.now() + Math.random(), producto_id: producto.id, nombre: producto.nombre,
-      monto, adicional: extra, codigo: f.codigo || null, vence: f.vence || '',
+      monto, adicional: extra, retiro: esRetiro(producto), codigo: f.codigo || null, vence: f.vence || '',
     }]);
     setF(vacio()); setClave('');
     setAviso({ tipo: 'ok', texto: `Agregado: ${producto.nombre}. Sigue con el siguiente servicio o cobra.` });
@@ -103,7 +107,7 @@ export default function Registrar() {
 
   async function cobrar() {
     if (!carrito.length) return setAviso({ tipo: 'error', texto: 'Agrega al menos un servicio.' });
-    if (ajustes.confirmar === 'si' && !confirm(`¿Registrar ${carrito.length} ${carrito.length === 1 ? 'servicio' : 'servicios'}?\n\nValor: ${pesos(totMonto)}\nAdicional: ${pesos(totAdic)}\nTotal: ${pesos(totCobrar)}`)) return;
+    if (ajustes.confirmar === 'si' && !confirm(`¿Registrar ${carrito.length} ${carrito.length === 1 ? 'servicio' : 'servicios'}?\n\nPagos: ${pesos(pagos)}\nRetiros: ${pesos(retiros)}\nAdicionales: ${pesos(totAdic)}\n${neto >= 0 ? 'Total a cobrar' : 'Se entrega al cliente'}: ${pesos(totCobrar)}`)) return;
     setOcupado(true);
     try {
       const filas = carrito.map(i => ({
@@ -113,7 +117,7 @@ export default function Registrar() {
       ok(await db.from('transacciones').insert(filas));
       if (ajustes.sonido === 'si') pitido();
       const cambio = vuelta !== null && vuelta >= 0 ? ` · vueltas ${pesos(vuelta)}` : '';
-      setAviso({ tipo: 'ok', texto: `Registrado: ${carrito.length} ${carrito.length === 1 ? 'servicio' : 'servicios'} · total ${pesos(totCobrar)}${cambio}` });
+      setAviso({ tipo: 'ok', texto: `Registrado: ${carrito.length} ${carrito.length === 1 ? 'servicio' : 'servicios'} · ${neto >= 0 ? 'cobrado' : 'entregado'} ${pesos(totCobrar)}${cambio}` });
       setCarrito([]); setRecibido(''); setF(vacio()); setClave('');
       buscador.current?.focus();
     } catch { /* ok() ya mostró el error */ }
@@ -201,10 +205,10 @@ export default function Registrar() {
               <div className="linea-cliente" key={i.k}>
                 <div>
                   <b>{i.nombre}</b>
-                  <small>Valor {pesos(i.monto)} · adicional {pesos(i.adicional)}</small>
+                  <small>{i.retiro ? 'Sale de caja' : 'Entra a caja'} · valor {pesos(i.monto)} · adicional {pesos(i.adicional)}</small>
                 </div>
                 <div className="derecha">
-                  <b>{pesos(i.monto + i.adicional)}</b>
+                  <b className={i.retiro ? 'neg' : ''}>{i.retiro ? '−' : ''}{pesos(i.retiro ? i.monto : i.monto + i.adicional)}</b>
                   <button type="button" className="quitar-linea" onClick={() => quitar(i.k)} aria-label={`Quitar ${i.nombre}`}>Quitar</button>
                 </div>
               </div>))}
@@ -212,18 +216,23 @@ export default function Registrar() {
 
           {carrito.length > 0 && (
             <div className="totales-movimiento">
-              <div><span>Valor total</span><b>{pesos(totMonto)}</b></div>
-              <div><span>Adicional total</span><b className="exito-t">{pesos(totAdic)}</b></div>
-              <div className="total-op"><span>Total a cobrar</span><b>{pesos(totCobrar)}</b></div>
-
-              <div className="efectivo">
-                <label>Recibido en efectivo
-                  <input type="number" min="0" step="any" inputMode="numeric" value={recibido}
-                    onChange={e => setRecibido(e.target.value)} placeholder="Escribe o toca un billete" /></label>
-                <div className="billetes">
-                  {BILLETES.map(b => <button type="button" key={b} onClick={() => setRecibido(String(b))}>{pesos(b)}</button>)}
-                </div>
+              <div><span>Pagos del cliente</span><b>{pesos(pagos)}</b></div>
+              {retiros > 0 && <div><span>Retiros (salen de caja)</span><b className="neg">−{pesos(retiros)}</b></div>}
+              <div><span>Adicionales</span><b className="exito-t">{pesos(totAdic)}</b></div>
+              <div className="total-op">
+                <span>{neto >= 0 ? 'Total a cobrar' : 'Se entrega al cliente'}</span>
+                <b>{pesos(totCobrar)}</b>
               </div>
+
+              {neto > 0 && (
+                <div className="efectivo">
+                  <label>Recibido en efectivo
+                    <input type="number" min="0" step="any" inputMode="numeric" value={recibido}
+                      onChange={e => setRecibido(e.target.value)} placeholder="Escribe o toca un billete" /></label>
+                  <div className="billetes">
+                    {BILLETES.map(b => <button type="button" key={b} onClick={() => setRecibido(String(b))}>{pesos(b)}</button>)}
+                  </div>
+                </div>)}
 
               {vuelta !== null && vuelta >= 0 && (
                 <div className="vueltas"><div><small>Vueltas para el cliente</small><b>{pesos(vuelta)}</b></div></div>)}
@@ -231,7 +240,7 @@ export default function Registrar() {
                 <div className="vueltas falta"><div><small>Falta recibir</small><b>{pesos(-vuelta)}</b></div></div>)}
 
               <button type="button" className="p grande bloque cobrar" disabled={ocupado} onClick={cobrar}>
-                <Icono n="check" size={20} sw={2.6} /> Cobrar y registrar {carrito.length} {carrito.length === 1 ? 'servicio' : 'servicios'}
+                <Icono n="check" size={20} sw={2.6} /> {neto >= 0 ? 'Cobrar' : 'Entregar y registrar'} {carrito.length} {carrito.length === 1 ? 'servicio' : 'servicios'}
               </button>
             </div>)}
         </div>
