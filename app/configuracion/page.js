@@ -107,9 +107,6 @@ function Apariencia() {
       <h2 className="titulo"><Icono n="ajustes" size={22} /> Opciones</h2>
       <div className="rejilla">
         <label className="casilla"><input type="checkbox" checked={t.rayas} onChange={e => cambiar({ rayas: e.target.checked })} /> Filas alternadas en las tablas</label>
-        <label className="casilla"><input type="checkbox" checked={t.mostrar_logo} onChange={e => cambiar({ mostrar_logo: e.target.checked })} /> Mostrar logo en el encabezado</label>
-        <label className="ancho">Dirección del logo (https://…)
-          <input value={t.logo} placeholder="https://…/logo.png" onChange={e => cambiar({ logo: e.target.value.trim() })} /></label>
       </div>
       <p className="fila acciones-form">
         <button className="p" onClick={guardar}><Icono n="check" size={18} sw={2.6} /> Guardar apariencia</button>

@@ -128,7 +128,7 @@ export default function Shell({ children }) {
           <button className="cerrar-menu" onClick={() => setMenuAbierto(false)} aria-label="Cerrar menú"><Icono n="cerrar" size={20} /></button>
           <div className="side-marca">
             <span className="marca-ico">
-              {tema.mostrar_logo && tema.logo ? <img src={tema.logo} alt="" /> : <Icono n="banco" size={24} sw={2.2} />}
+              <Icono n="banco" size={24} sw={2.2} />
             </span>
             <strong>{nombre}</strong>
           </div>
