@@ -406,3 +406,19 @@ main.contenido:has(.registrar-completo){max-width:none}
 .total-op{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:16px 16px;border-radius:var(--radio);background:color-mix(in srgb,var(--primario) 9%,var(--superficie));border:1px solid color-mix(in srgb,var(--primario) 35%,transparent);margin-bottom:12px}
 .total-op span{font-weight:800;color:var(--texto)}
 .total-op b{font-size:1.7em;color:var(--primario);font-variant-numeric:tabular-nums}
+
+/* ---------- Registrar: lista de servicios del cliente ---------- */
+.detalle-actual{margin-bottom:16px}
+.lista-cliente{margin-bottom:12px}
+.lista-cliente h3{margin:0 0 10px;font-size:1em;color:var(--texto)}
+.lista-cliente h3 span{color:var(--suave);font-weight:600}
+.linea-cliente{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--borde);border-radius:var(--radio);background:var(--fondo);margin-bottom:8px}
+.linea-cliente small{display:block;color:var(--suave);font-size:.86em}
+.linea-cliente .derecha{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.linea-cliente b{font-variant-numeric:tabular-nums}
+.quitar-linea{background:transparent!important;color:var(--peligro)!important;border:0!important;box-shadow:none!important;min-height:0!important;padding:2px 4px;font-size:.85em;text-decoration:underline}
+.totales-movimiento{border-top:1px dashed var(--borde);padding-top:14px;display:grid;gap:10px}
+.totales-movimiento > div:not(.efectivo):not(.total-op):not(.vueltas){display:flex;justify-content:space-between;gap:12px}
+.totales-movimiento > div span{color:var(--suave);font-weight:600}
+.totales-movimiento .total-op{margin-bottom:0}
+.cobrar{margin-top:4px}
