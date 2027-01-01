@@ -4,7 +4,7 @@ import { db } from '../lib/supabase';
 import { Icono } from './Iconos';
 
 // Pantalla para elegir caja. Se actualiza en tiempo real cuando otro equipo ocupa o libera una caja.
-export function CajaPicker({ sesion, operador, onElegir, onAdmin }) {
+export function CajaPicker({ sesion, operador, onElegir, onAdmin, onSinCaja }) {
   const [cajas, setCajas] = useState(null);
   const [trabajando, setTrabajando] = useState(false);
   const [msg, setMsg] = useState('');
@@ -59,6 +59,7 @@ export function CajaPicker({ sesion, operador, onElegir, onAdmin }) {
         </div>
 
         {msg && <p className="estado error">{msg}</p>}
+        {onSinCaja && <button className="p bloque" onClick={onSinCaja}>Ir a Configuración (sin caja)</button>}
         <button className="s bloque salir-picker" onClick={onAdmin}><Icono n="candado" size={18} /> Entrar como administrador</button>
       </section>
     </div>);

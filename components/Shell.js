@@ -1,7 +1,7 @@
 'use client';
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { db, ok } from '../lib/supabase';
 import { aplicarTema, combinar } from '../lib/tema';
 import { cajaGuardada, guardarCaja, sesionDispositivo } from '../lib/caja';
@@ -26,7 +26,9 @@ export default function Shell({ children }) {
   const [cajaLista, setCajaLista] = useState(false);
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [pideAdmin, setPideAdmin] = useState(false);
+  const [sinCaja, setSinCaja] = useState(false); // administrador que entra solo a configuración
   const ruta = usePathname();
+  const router = useRouter();
 
   useEffect(() => { setSesion(sesionDispositivo()); }, []);
   useEffect(() => { aplicarTema(tema); }, [tema]);
@@ -96,7 +98,7 @@ export default function Shell({ children }) {
     await liberarCaja();
     guardarCaja(null); setCaja(null); setCajaLista(false);
     await db.auth.signOut();
-    setPideAdmin(false);
+    setPideAdmin(false); setSinCaja(false);
     cargar();
   };
 
@@ -114,10 +116,12 @@ export default function Shell({ children }) {
       </div>
     </div>);
   if (!cajaLista) return <div className="cargando"><span className="spinner" /> Preparando caja…</div>;
-  if (!caja) return <CajaPicker sesion={sesion} operador={operador} onElegir={c => { guardarCaja(c); setCaja(c); }} onAdmin={() => setPideAdmin(true)} />;
+  if (!caja && !sinCaja) return <CajaPicker sesion={sesion} operador={operador}
+    onElegir={c => { guardarCaja(c); setCaja(c); }} onAdmin={() => setPideAdmin(true)}
+    onSinCaja={s.yo.rol === 'admin' ? () => { setSinCaja(true); router.replace('/configuracion'); } : undefined} />;
 
   const nombre = s.ajustes.nombre_negocio || NOMBRE_DEFECTO;
-  const menu = [['/', 'Registrar', 'codigo'], ['/reportes', 'Reportes', 'grafico']];
+  const menu = [...(caja ? [['/', 'Registrar', 'codigo']] : []), ['/reportes', 'Reportes', 'grafico']];
   if (s.yo.rol === 'admin') menu.push(['/configuracion', 'Configuración', 'ajustes']);
   const rolTxt = s.yo.rol === 'admin' ? 'Administrador' : 'Cajero';
   return (
@@ -139,8 +143,13 @@ export default function Shell({ children }) {
           </nav>
           <div className="side-pie">
             <div className="side-usuario">
-              <strong>{caja.nombre}</strong>
-              <button className="cambiar-caja" onClick={cambiarCaja}>Cambiar caja</button>
+              {caja ? <>
+                <strong>{caja.nombre}</strong>
+                <button className="cambiar-caja" onClick={cambiarCaja}>Cambiar caja</button>
+              </> : <>
+                <strong>Sin caja</strong>
+                <button className="cambiar-caja" onClick={() => setSinCaja(false)}>Elegir caja</button>
+              </>}
             </div>
             <RelojLateral />
             <button className="side-salir" onClick={salir}><Icono n="salir" size={22} /> Salir</button>
@@ -151,9 +160,9 @@ export default function Shell({ children }) {
           <div className="topbar">
             <button className="hamb" onClick={() => setMenuAbierto(true)} aria-label="Abrir menú"><Icono n="menu" size={24} /></button>
             <strong>{nombre}</strong>
-            <span className="caja-chip mini"><i className="punto" /> {caja.nombre}</span>
+            {caja && <span className="caja-chip mini"><i className="punto" /> {caja.nombre}</span>}
           </div>
-          <main className="contenido">{children}</main>
+          <main className="contenido">{!caja && ruta === '/' ? <p className="suave">Elige una caja para registrar operaciones.</p> : children}</main>
         </div>
       </div>
     </Ctx.Provider>);
