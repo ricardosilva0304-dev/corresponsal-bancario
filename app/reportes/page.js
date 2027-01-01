@@ -31,9 +31,9 @@ function agrupar(filas, clave) {
 }
 
 export default function Reportes() {
-  const { productos, yo, caja } = useApp();
-  // Un cajero solo ve su caja; el administrador ve todas
-  const soloMiCaja = yo?.rol !== 'admin' && !!caja;
+  const { productos, caja } = useApp();
+  // Con caja abierta, solo se ven las operaciones de esa caja
+  const soloMiCaja = !!caja;
   const [f, setF] = useState({ de: hoy(), ha: hoy(), prod: '', caja: soloMiCaja ? String(caja.id) : '' });
   const [modo, setModo] = useState('resumen');
   const [cajas, setCajas] = useState([]);

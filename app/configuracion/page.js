@@ -232,7 +232,6 @@ export default function Configuracion() {
     setDatos({ sel, filas: ok(await q) });
   }, [sel, tabla, pk]);
   useEffect(() => { leer(); }, [leer]);
-  if (yo.rol !== 'admin') return <p>Solo para administradores.</p>;
 
   async function enviar(e, id) {
     e.preventDefault();

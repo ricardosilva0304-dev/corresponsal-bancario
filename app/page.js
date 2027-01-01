@@ -279,7 +279,7 @@ export default function Registrar() {
                   {typeof extra === 'number' && (
                     <p className="detalle-linea">Adicional {pesos(extra)}{porc > 0 ? ` (fijo ${pesos(fijo)} + ${porc}% del valor)` : ''} · total {pesos(total)}</p>)}
                   {extra === null && <p className="error">No hay tarifa configurada para ese valor.</p>}
-                  {yo.rol === 'admin' && clave && (
+                  {clave && (
                     <button type="button" className="enlace" onClick={asociar}>Guardar código {clave} en {producto.nombre}</button>)}
                 </div>)}
             </div>
@@ -303,7 +303,7 @@ export default function Registrar() {
                         <td data-label="Estado">{x.anulada ? <span className="chip peligro">Anulada</span> : <span className="chip exito">Exitoso</span>}</td>
                         <td data-label="">
                           {x.imagen && <button type="button" className="icono-btn" title="Ver imagen" onClick={() => verFoto(x.imagen)}><Icono n="imagen" size={18} /></button>}
-                          {yo.rol === 'admin' && !x.anulada && <button type="button" className="enlace-peligro" onClick={() => anular(x.id)}>Anular</button>}
+                          {!x.anulada && <button type="button" className="enlace-peligro" onClick={() => anular(x.id)}>Anular</button>}
                         </td>
                       </tr>))}
                   </tbody>

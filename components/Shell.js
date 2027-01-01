@@ -7,7 +7,7 @@ import { aplicarTema, combinar } from '../lib/tema';
 import { cajaGuardada, guardarCaja, sesionDispositivo } from '../lib/caja';
 import { Icono } from './Iconos';
 import { RelojLateral } from './FechaHora';
-import { CajaPicker, AdminAcceso } from './Cajas';
+import { CajaPicker } from './Cajas';
 import { EQUIPO_EMAIL, EQUIPO_PASS } from '../lib/equipo';
 
 const Ctx = createContext({});
@@ -25,8 +25,7 @@ export default function Shell({ children }) {
   const [caja, setCaja] = useState(null);       // { id, nombre } de la caja que ocupa este equipo
   const [cajaLista, setCajaLista] = useState(false);
   const [menuAbierto, setMenuAbierto] = useState(false);
-  const [pideAdmin, setPideAdmin] = useState(false);
-  const [sinCaja, setSinCaja] = useState(false); // administrador que entra solo a configuración
+  const [sinCaja, setSinCaja] = useState(false); // entra a Configuración sin abrir una caja
   const ruta = usePathname();
   const router = useRouter();
 
@@ -98,14 +97,13 @@ export default function Shell({ children }) {
     await liberarCaja();
     guardarCaja(null); setCaja(null); setCajaLista(false);
     await db.auth.signOut();
-    setPideAdmin(false); setSinCaja(false);
+    setSinCaja(false);
     cargar();
   };
 
   if (s.error) return (
     <div className="acceso"><div className="card centro"><Icono n="alerta" size={44} /><h2>Equipo sin conectar</h2><p className="suave">{s.error}</p></div></div>);
   if (!s.yo) return <div className="cargando"><span className="spinner" /> Conectando…</div>;
-  if (pideAdmin) return <AdminAcceso onVolver={() => setPideAdmin(false)} onListo={() => { setPideAdmin(false); setCajaLista(false); cargar(); }} />;
   if (!s.yo.activo) return (
     <div className="acceso">
       <div className="card centro">
@@ -117,13 +115,12 @@ export default function Shell({ children }) {
     </div>);
   if (!cajaLista) return <div className="cargando"><span className="spinner" /> Preparando caja…</div>;
   if (!caja && !sinCaja) return <CajaPicker sesion={sesion} operador={operador}
-    onElegir={c => { guardarCaja(c); setCaja(c); }} onAdmin={() => setPideAdmin(true)}
-    onSinCaja={s.yo.rol === 'admin' ? () => { setSinCaja(true); router.replace('/configuracion'); } : undefined} />;
+    onElegir={c => { guardarCaja(c); setCaja(c); }}
+    onConfig={() => { setSinCaja(true); router.replace('/configuracion'); }} />;
 
   const nombre = s.ajustes.nombre_negocio || NOMBRE_DEFECTO;
   const menu = [...(caja ? [['/', 'Registrar', 'codigo']] : []), ['/reportes', 'Reportes', 'grafico']];
-  if (s.yo.rol === 'admin') menu.push(['/configuracion', 'Configuración', 'ajustes']);
-  const rolTxt = s.yo.rol === 'admin' ? 'Administrador' : 'Cajero';
+  menu.push(['/configuracion', 'Configuración', 'ajustes']);
   return (
     <Ctx.Provider value={{ ...s, tema, cargar, caja, sesion }}>
       <div className="app">
