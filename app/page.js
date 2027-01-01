@@ -7,7 +7,7 @@ import { calcular, leerCodigo, pesos, pitido } from '../lib/utils';
 
 const BILLETES = [2000, 5000, 10000, 20000, 50000, 100000];
 // Un retiro saca dinero de la caja: resta del total
-const esRetiro = p => p && (/^retiro/i.test(p.nombre) || p.categoria === 'Retiros');
+const esRetiro = p => !!p && (p.tipo === 'egreso' || /^retiro/i.test(p.nombre));
 const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 // Un lector de código de barras manda la lectura completa; una persona escribe texto
 const esCodigo = v => /\x1d/.test(v) || /^\](C1|I2)/.test(v) || /^\(\d{2,4}\)/.test(v) || /^\d{14,}$/.test(v);
