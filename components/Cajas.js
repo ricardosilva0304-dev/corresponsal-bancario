@@ -33,33 +33,46 @@ export function CajaPicker({ sesion, operador, onElegir, onConfig }) {
 
   const lista = cajas ?? [];
   return (
-    <div className="picker">
-      <section className="picker-card">
-        <div className="picker-marca"><Icono n="banco" size={30} sw={2} /></div>
-        <h1>Elige tu caja</h1>
-        <p className="suave">Toca tu caja para empezar. Las ocupadas aparecen bloqueadas y se actualizan solas.</p>
-
-        <div className="cajas-grid">
-          {lista.map(c => {
-            const clase = c.mia ? 'mia' : c.ocupada ? 'ocupada' : 'libre';
-            return (
-              <div key={c.id} className={`caja-card ${clase}`}>
-                <div className="caja-ico"><Icono n="pantalla" size={28} /></div>
-                <div className="caja-info">
-                  <strong>{c.nombre}</strong>
-                  <small>
-                    {c.mia ? 'Tu caja en este equipo' : c.ocupada ? `Ocupada · ${c.operador || 'otro equipo'}` : 'Libre'}
-                  </small>
-                </div>
-                {c.mia && <button className="p" disabled={trabajando} onClick={() => onElegir({ id: c.id, nombre: c.nombre })}>Continuar</button>}
-                {!c.mia && !c.ocupada && <button className="p" disabled={trabajando} onClick={() => tomar(c)}>Entrar</button>}
-                {!c.mia && c.ocupada && <span className="bloqueada"><Icono n="candado" size={18} /></span>}
-              </div>);
-          })}
+    <div className="picker-pro">
+      <header className="picker-cab">
+        <span className="picker-marca"><Icono n="banco" size={28} sw={2} /></span>
+        <div>
+          <h1>Elige tu caja</h1>
+          <p>Toca tu caja para empezar. Las ocupadas aparecen bloqueadas y se actualizan solas.</p>
         </div>
+      </header>
 
-        {msg && <p className="estado error">{msg}</p>}
-        <button className="s bloque salir-picker" onClick={onConfig}><Icono n="ajustes" size={18} /> Configuración</button>
-      </section>
+      <div className="cuadros">
+        {lista.map(c => {
+          if (c.mia) return (
+            <button key={c.id} className="cuadro mia" disabled={trabajando} onClick={() => onElegir({ id: c.id, nombre: c.nombre })}>
+              <span className="cuadro-ico"><Icono n="pantalla" size={44} sw={1.8} /></span>
+              <strong>{c.nombre}</strong>
+              <small>Tu caja en este equipo</small>
+              <span className="etiqueta">Continuar</span>
+            </button>);
+          if (c.ocupada) return (
+            <div key={c.id} className="cuadro ocupada" aria-disabled="true">
+              <span className="cuadro-ico"><Icono n="candado" size={44} sw={1.8} /></span>
+              <strong>{c.nombre}</strong>
+              <small>Ocupada · {c.operador || 'otro equipo'}</small>
+            </div>);
+          return (
+            <button key={c.id} className="cuadro libre" disabled={trabajando} onClick={() => tomar(c)}>
+              <span className="cuadro-ico"><Icono n="pantalla" size={44} sw={1.8} /></span>
+              <strong>{c.nombre}</strong>
+              <small>Libre</small>
+              <span className="etiqueta">Entrar</span>
+            </button>);
+        })}
+
+        <button className="cuadro config" onClick={onConfig}>
+          <span className="cuadro-ico"><Icono n="ajustes" size={44} sw={1.8} /></span>
+          <strong>Configuración</strong>
+          <small>Tarifas, productos y usuarios</small>
+        </button>
+      </div>
+
+      {msg && <p className="estado error">{msg}</p>}
     </div>);
 }
