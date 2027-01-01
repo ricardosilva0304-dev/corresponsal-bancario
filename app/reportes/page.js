@@ -31,8 +31,10 @@ function agrupar(filas, clave) {
 }
 
 export default function Reportes() {
-  const { productos } = useApp();
-  const [f, setF] = useState({ de: hoy(), ha: hoy(), prod: '', caja: '' });
+  const { productos, yo, caja } = useApp();
+  // Un cajero solo ve su caja; el administrador ve todas
+  const soloMiCaja = yo?.rol !== 'admin' && !!caja;
+  const [f, setF] = useState({ de: hoy(), ha: hoy(), prod: '', caja: soloMiCaja ? String(caja.id) : '' });
   const [modo, setModo] = useState('resumen');
   const [cajas, setCajas] = useState([]);
   const [filas, setFilas] = useState([]);
@@ -61,7 +63,8 @@ export default function Reportes() {
             .gte('fecha', f.de + 'T00:00:00-05:00').lte('fecha', f.ha + 'T23:59:59.999-05:00')
             .order('fecha', { ascending: false }).range(i, i + 999);
           if (f.prod) q = q.eq('producto_id', f.prod);
-          if (f.caja) q = q.eq('caja_id', f.caja);
+          if (soloMiCaja) q = q.eq('caja_id', caja.id);
+          else if (f.caja) q = q.eq('caja_id', f.caja);
           const d = ok(await q); todo.push(...d);
           if (d.length < 1000) break;
         }
@@ -69,7 +72,7 @@ export default function Reportes() {
       if (vigente) { setFilas(todo); setCargando(false); }
     })();
     return () => { vigente = false; };
-  }, [f, tick]);
+  }, [f, tick, soloMiCaja, caja?.id]);
 
   const nombreCaja = id => cajas.find(c => String(c.id) === String(id))?.nombre ?? 'Sin caja';
   const validas = useMemo(() => filas.filter(x => !x.anulada), [filas]);
@@ -116,8 +119,8 @@ export default function Reportes() {
           <div className="rejilla-rep">
             <label>Desde<input type="date" {...campo('de')} /></label>
             <label>Hasta<input type="date" {...campo('ha')} /></label>
-            <label>Caja<select {...campo('caja')}><option value="">Todas las cajas</option>
-              {cajas.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></label>
+            {!soloMiCaja && <label>Caja<select {...campo('caja')}><option value="">Todas las cajas</option>
+              {cajas.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></label>}
             <label>Servicio<select {...campo('prod')}><option value="">Todos</option>
               {productos.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></label>
           </div>
